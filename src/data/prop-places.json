@@ -1,0 +1,122 @@
+[
+  {
+    "id": "prop:katipunan-coffee",
+    "name": "Katipunan Coffee Shop",
+    "area": "Loyola Heights, Quezon City",
+    "lat": 14.6396,
+    "lon": 121.0736,
+    "kind": "cafe"
+  },
+  {
+    "id": "prop:katipunan-ave",
+    "name": "Katipunan Avenue",
+    "area": "Loyola Heights, Quezon City",
+    "lat": 14.6364,
+    "lon": 121.073,
+    "kind": "road"
+  },
+  {
+    "id": "prop:novaliches",
+    "name": "Novaliches Bayan",
+    "area": "Novaliches, Quezon City",
+    "lat": 14.7286,
+    "lon": 121.033,
+    "kind": "place"
+  },
+  {
+    "id": "prop:sm-novaliches",
+    "name": "SM City Novaliches",
+    "area": "Novaliches, Quezon City",
+    "lat": 14.726,
+    "lon": 121.0316,
+    "kind": "mall"
+  },
+  {
+    "id": "prop:robinsons-novaliches",
+    "name": "Robinsons Novaliches",
+    "area": "Novaliches, Quezon City",
+    "lat": 14.7272,
+    "lon": 121.0367,
+    "kind": "mall"
+  },
+  {
+    "id": "prop:regalado",
+    "name": "Regalado Highway",
+    "area": "Fairview, Quezon City",
+    "lat": 14.718,
+    "lon": 121.032,
+    "kind": "road"
+  },
+  {
+    "id": "prop:commonwealth",
+    "name": "Commonwealth Avenue",
+    "area": "Batasan, Quezon City",
+    "lat": 14.6773,
+    "lon": 121.0781,
+    "kind": "road"
+  },
+  {
+    "id": "prop:fairview",
+    "name": "Fairview Center",
+    "area": "Fairview, Quezon City",
+    "lat": 14.7355,
+    "lon": 121.0595,
+    "kind": "place"
+  },
+  {
+    "id": "prop:batasan",
+    "name": "Batasan Hills",
+    "area": "Quezon City",
+    "lat": 14.6847,
+    "lon": 121.0975,
+    "kind": "place"
+  },
+  {
+    "id": "prop:qc-circle",
+    "name": "Quezon Memorial Circle",
+    "area": "Diliman, Quezon City",
+    "lat": 14.651,
+    "lon": 121.0497,
+    "kind": "park"
+  },
+  {
+    "id": "prop:trinoma",
+    "name": "TriNoma",
+    "area": "North Avenue, Quezon City",
+    "lat": 14.6524,
+    "lon": 121.0568,
+    "kind": "mall"
+  },
+  {
+    "id": "prop:up-diliman",
+    "name": "UP Diliman",
+    "area": "Diliman, Quezon City",
+    "lat": 14.6548,
+    "lon": 121.0685,
+    "kind": "university"
+  },
+  {
+    "id": "prop:cubao",
+    "name": "Cubao",
+    "area": "Quezon City",
+    "lat": 14.6194,
+    "lon": 121.0534,
+    "kind": "place"
+  },
+  {
+    "id": "prop:qc-hall",
+    "name": "Quezon City Hall",
+    "area": "Diliman, Quezon City",
+    "lat": 14.6464,
+    "lon": 121.0509,
+    "kind": "civic"
+  },
+  {
+    "id": "prop:mindanao-ave",
+    "name": "Mindanao Avenue",
+    "area": "Novaliches, Quezon City",
+    "lat": 14.69,
+    "lon": 121.028,
+    "kind": "road"
+  }
+]

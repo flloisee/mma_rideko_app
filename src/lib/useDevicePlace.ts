@@ -1,0 +1,78 @@
+import * as Location from 'expo-location';
+import { useEffect, useState } from 'react';
+
+import type { Place } from './types';
+
+/** The baked map box; a fix outside it would route in a straight line. */
+const BOX = { minLat: 14.58, minLon: 120.98, maxLat: 14.78, maxLon: 121.11 };
+
+const inBox = (lat: number, lon: number) =>
+  lat >= BOX.minLat && lat <= BOX.maxLat && lon >= BOX.minLon && lon <= BOX.maxLon;
+
+/**
+ * Real device position, when it is inside the mapped area. Anything outside
+ * falls back to the scripted location, so shooting in a studio nowhere near
+ * Quezon City still produces a sane route.
+ */
+export function useDevicePlace(fallback: Place): Place {
+  const [place, setPlace] = useState<Place | null>(null);
+
+  useEffect(() => {
+    let live = true;
+
+    (async () => {
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') return;
+
+        // A current fix first: the last known one can be from another city if
+        // the phone travelled since it was last used here.
+        const pos =
+          (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(
+            () => null,
+          )) ?? (await Location.getLastKnownPositionAsync());
+        if (!pos) return;
+
+        const { latitude, longitude } = pos.coords;
+        if (!inBox(latitude, longitude)) return;
+
+        if (live)
+          setPlace({
+            id: 'device:start',
+            name: 'Your location',
+            area: 'Current location',
+            lat: latitude,
+            lon: longitude,
+            kind: 'start',
+          });
+      } catch {
+        // Denied, unavailable indoors, or no fix yet — the scripted start is
+        // the intended fallback, not an error.
+      }
+    })();
+
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  return place ?? fallback;
+}
+
+/**
+ * A plausible origin a short drive away from `from`, clamped to the map box.
+ * Used for the rider screen's simulated approaching driver.
+ */
+export function nearbyPlace(from: Place, metres: number, degrees: number): Place {
+  const dLat = (metres * Math.cos((degrees * Math.PI) / 180)) / 111_320;
+  const dLon =
+    (metres * Math.sin((degrees * Math.PI) / 180)) /
+    (111_320 * Math.cos((from.lat * Math.PI) / 180));
+  return {
+    ...from,
+    id: `${from.id}:nearby`,
+    name: 'Driver',
+    lat: Math.max(BOX.minLat, Math.min(BOX.maxLat, from.lat + dLat)),
+    lon: Math.max(BOX.minLon, Math.min(BOX.maxLon, from.lon + dLon)),
+  };
+}

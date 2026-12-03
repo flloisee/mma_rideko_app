@@ -1,0 +1,56 @@
+{
+  "expo": {
+    "name": "RideKo",
+    "slug": "rideko",
+    "scheme": "rideko",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#07090A",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "ph.rideko.prop",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "RideKo uses your location to show your position on the map."
+      }
+    },
+    "android": {
+      "package": "ph.rideko.prop",
+      "adaptiveIcon": {
+        "backgroundColor": "#07090A",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-asset",
+      "expo-font",
+      "expo-audio",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#07090A",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 120
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "RideKo uses your location to show your position on the map."
+        }
+      ]
+    ]
+  }
+}
