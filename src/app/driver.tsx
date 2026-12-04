@@ -229,7 +229,7 @@ export default function DriverScreen() {
                 style={{ flex: 1.6 }}
                 onPress={() => {
                   successFeedback();
-                  lan.accept(driver);
+                  lan.accept(driver, start);
                   setPhase('toPickup');
                 }}
               />
@@ -246,7 +246,11 @@ export default function DriverScreen() {
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={[type.title, { color: p.lime, ...numeric }]}>
-                  {formatEta(toPickup.route ? toPickup.route.minutes : booking.etaMin)}
+                  {formatEta(
+                    pickupSim
+                      ? pickupSim.remaining / 8.3 / 60
+                      : (toPickup.route?.minutes ?? booking.etaMin),
+                  )}
                 </Text>
                 <Text style={[type.label, { color: p.dim, ...numeric }]}>
                   {formatKm(pickupSim ? pickupSim.remaining : (toPickup.route?.km ?? booking.km) * 1000)}

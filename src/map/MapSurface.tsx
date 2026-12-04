@@ -1,12 +1,12 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 
 import { regionLabelsText, regionMapText } from '../data/region';
 import { usePalette } from '../theme';
-import { MAP_HTML, type MapCommand } from './html';
+import { MapBridge, type MapBridgeHandle } from './MapBridge';
+import type { MapCommand } from './html';
 
 const CHUNK = 200_000;
 
@@ -55,7 +55,7 @@ export function MapSurface({
 }: Props) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  const ref = useRef<ComponentRef<typeof WebView>>(null);
+  const ref = useRef<MapBridgeHandle>(null);
   const [ready, setReady] = useState(false);
   const [freeCam, setFreeCam] = useState(false);
   const sentData = useRef(false);
@@ -67,8 +67,8 @@ export function MapSurface({
 
   const send = useCallback(
     (cmd: MapCommand) => {
-      if (!ready || !ref.current) return;
-      ref.current.injectJavaScript(`window.__rk(${JSON.stringify(cmd)});true;`);
+      if (!ready) return;
+      ref.current?.send(cmd);
     },
     [ready],
   );
@@ -76,8 +76,8 @@ export function MapSurface({
   useEffect(() => {
     if (!ready || sentData.current) return;
     sentData.current = true;
-    // Posted raw and chunked: the multi-megabyte parse happens in the WebView,
-    // off the React Native JS thread, and no single bridge call is huge.
+    // Posted raw and chunked: the multi-megabyte parse happens in the map
+    // frame, off the React Native JS thread, and no single bridge call is huge.
     const post = (kind: string, text: string) => {
       for (let i = 0; i < text.length; i += CHUNK) {
         ref.current?.postMessage(`RK|${kind}|${text.slice(i, i + CHUNK)}`);
@@ -132,9 +132,9 @@ export function MapSurface({
     send({ t: 'gray', on: !!gray });
   }, [gray, send]);
 
-  const onMessage = (e: WebViewMessageEvent) => {
+  const onMessage = (data: string) => {
     try {
-      const msg = JSON.parse(e.nativeEvent.data);
+      const msg = JSON.parse(data);
       if (msg.t === 'ready') {
         setReady(true);
         onReady?.();
@@ -162,9 +162,6 @@ export function MapSurface({
     });
   };
 
-  // Rebuilt only once so the WebView is not remounted on every camera tick.
-  const source = useMemo(() => ({ html: MAP_HTML, baseUrl: 'https://rideko.local/' }), []);
-
   return (
     <View
       style={[
@@ -173,24 +170,7 @@ export function MapSurface({
         style,
       ]}
     >
-      <WebView
-        ref={ref}
-        source={source}
-        originWhitelist={['*']}
-        onMessage={onMessage}
-        onLoadEnd={() => setReady(true)}
-        javaScriptEnabled
-        domStorageEnabled={false}
-        allowFileAccess={false}
-        scrollEnabled={false}
-        bounces={false}
-        overScrollMode="never"
-        showsHorizontalScrollIndicator={false}
-        showsVerticalScrollIndicator={false}
-        setBuiltInZoomControls={false}
-        style={styles.web}
-        containerStyle={styles.web}
-      />
+      <MapBridge ref={ref} onMessage={onMessage} onLoadEnd={() => setReady(true)} />
       {showRecenter && freeCam ? (
         <Pressable
           accessibilityRole="button"
@@ -216,7 +196,3 @@ export function MapSurface({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  web: { flex: 1, backgroundColor: 'transparent' },
-});

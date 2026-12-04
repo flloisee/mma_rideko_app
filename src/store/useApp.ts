@@ -72,6 +72,8 @@ interface AppState {
   driver: DriverProfile;
   rider: RiderProfile;
   driverStart: Place;
+  /** Where the linked driver accepted from, so both phones plan one approach. */
+  driverHere: Place | null;
   booking: Booking;
   /** Take-safe mode: the request card never times out while frozen. */
   frozen: boolean;
@@ -93,6 +95,7 @@ interface AppState {
   patchDriver: (patch: Partial<DriverProfile>) => void;
   patchRider: (patch: Partial<RiderProfile>) => void;
   patchDriverStart: (patch: Partial<Place>) => void;
+  setDriverHere: (place: Place | null) => void;
   setDriverPhase: (phase: DriverPhase) => void;
   setRiderPhase: (phase: RiderPhase) => void;
   setProgress: (progress: number) => void;
@@ -115,6 +118,7 @@ const initial = {
   driver: defaultDriver,
   rider: { name: 'Migs', rating: 4.8 } as RiderProfile,
   driverStart: defaultDriverStart,
+  driverHere: null,
   booking: defaultBooking,
   frozen: false,
   voice: true,
@@ -139,6 +143,7 @@ export const useApp = create<AppState>()(
       patchRider: (patch) => set({ rider: { ...get().rider, ...patch } }),
       patchDriverStart: (patch) =>
         set({ driverStart: { ...get().driverStart, ...patch } }),
+      setDriverHere: (driverHere) => set({ driverHere }),
       setDriverPhase: (driverPhase) => set({ driverPhase }),
       setRiderPhase: (riderPhase) => set({ riderPhase }),
       setProgress: (progress) => set({ progress }),
@@ -155,6 +160,7 @@ export const useApp = create<AppState>()(
           riderPhase: 'home',
           progress: 0,
           frozen: false,
+          driverHere: null,
         }),
 
       exportSession: () => {

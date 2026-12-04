@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
-import type { Booking, DriverPhase, DriverProfile, LanStatus, RiderPhase } from '../lib/types';
+import type { Booking, DriverPhase, DriverProfile, LanStatus, Place, RiderPhase } from '../lib/types';
 import { useApp } from '../store/useApp';
 
 /**
@@ -18,6 +18,8 @@ interface Snapshot {
   booking: Booking | null;
   status: 'idle' | 'pending' | 'accepted';
   driver: DriverProfile | null;
+  /** Where the accepting driver started from. */
+  from: Place | null;
   ride: RidePhase | null;
 }
 
@@ -146,6 +148,7 @@ function handle(snap: Snapshot) {
   const { role, driverPhase, riderPhase } = app;
 
   if (!snap.booking) {
+    app.setDriverHere(null);
     if (role === 'driver' && driverPhase === 'request') app.setDriverPhase('waiting');
     if (role === 'rider' && riderPhase === 'matching') app.setRiderPhase('options');
     return;
@@ -168,6 +171,7 @@ function handle(snap: Snapshot) {
 
   if (role === 'rider') {
     if (snap.driver) app.patchDriver(snap.driver);
+    app.setDriverHere(snap.from ?? null);
     const next = RIDER_PHASE[snap.ride ?? 'toPickup'];
     const live = ['matching', 'arriving', 'inTrip', 'receipt'].includes(riderPhase);
     if (next && live && RIDER_ORDER.indexOf(next) > RIDER_ORDER.indexOf(riderPhase)) {
@@ -210,7 +214,7 @@ export const lan = {
   book: (booking: Booking) => send({ t: 'book', booking }),
   cancel: () => send({ t: 'cancel' }),
   decline: () => send({ t: 'decline' }),
-  accept: (driver: DriverProfile) => send({ t: 'accept', driver }),
+  accept: (driver: DriverProfile, from: Place) => send({ t: 'accept', driver, from }),
   ride: (phase: RidePhase) => send({ t: 'ride', phase }),
   end: () => send({ t: 'end' }),
 };

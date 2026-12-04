@@ -259,7 +259,7 @@ export default function CrewScreen() {
                 label={s.label}
                 active={app.driverPhase === s.key}
                 onPress={() => {
-                  if (s.key === 'toPickup') lan.accept(app.driver);
+                  if (s.key === 'toPickup') lan.accept(app.driver, app.driverStart);
                   else if (s.key === 'atPickup' || s.key === 'inTrip' || s.key === 'complete')
                     lan.ride(s.key);
                   app.setDriverPhase(s.key);
