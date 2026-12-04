@@ -84,6 +84,7 @@ export const MAP_HTML = String.raw`<!doctype html>
   function post(o) {
     var s = JSON.stringify(o);
     if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(s);
+    else if (window.parent !== window) window.parent.postMessage(s, '*');
   }
 
   // --- projection -----------------------------------------------------------
@@ -709,6 +710,8 @@ export const MAP_HTML = String.raw`<!doctype html>
   var chunks = {};
   function onChunk(e) {
     var d = e && e.data;
+    // The web bridge posts commands as objects; native sends RK| chunks.
+    if (d && typeof d === 'object') { window.__rk(d); return; }
     if (typeof d !== 'string' || d.indexOf('RK|') !== 0) return;
     var rest = d.slice(3);
     var sep = rest.indexOf('|');

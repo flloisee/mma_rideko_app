@@ -28,6 +28,8 @@ export default function RiderScreen() {
   const booking = useApp((s) => s.booking);
   const driver = useApp((s) => s.driver);
   const patchBooking = useApp((s) => s.patchBooking);
+  const driverHere = useApp((s) => s.driverHere);
+  const setDriverHere = useApp((s) => s.setDriverHere);
   const gps = useApp((s) => s.gps);
   const lanStatus = useApp((s) => s.lanStatus);
   const speed = useApp((s) => s.speed);
@@ -39,9 +41,15 @@ export default function RiderScreen() {
   // The rider's own position, not the script's coffee shop. The simulated
   // driver starts a short drive away so the "on the way" card has a countdown.
   const here = useDevicePlace(booking.pickup, gps);
-  const driverFrom = useMemo(() => nearbyPlace(here, 1500, 210), [here]);
+  // The real accepting driver's start when linked, otherwise a simulated one a
+  // short drive away so the "on the way" card has a countdown.
+  const driverFrom = useMemo(
+    () => driverHere ?? nearbyPlace(here, 1500, 210),
+    [driverHere, here],
+  );
 
-  const approach = useRoute(driverFrom, here);
+  // Both phones plan from the same two points, so the ETA and line agree.
+  const approach = useRoute(driverFrom, booking.pickup);
   const trip = useRoute(here, booking.dropoff);
 
   const approachSim = useNavSim(phase === 'arriving' ? approach.route : null, {
@@ -229,6 +237,7 @@ export default function RiderScreen() {
                   etaMin: Math.round(minutes),
                 };
                 patchBooking(confirmed);
+                setDriverHere(null);
                 lan.book(confirmed);
                 setPhase('matching');
               }}
@@ -315,6 +324,7 @@ export default function RiderScreen() {
               style={{ marginTop: space(4) }}
               onPress={() => {
                 tapFeedback();
+                setDriverHere(null);
                 lan.cancel();
                 setPhase('home');
               }}

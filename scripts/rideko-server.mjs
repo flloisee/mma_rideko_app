@@ -16,7 +16,7 @@ const PORT = Number(process.env.PORT || 8787);
 const MAX_FRAME = 1 << 20;
 const RIDE = ['toPickup', 'atPickup', 'inTrip', 'complete'];
 
-const empty = () => ({ booking: null, status: 'idle', driver: null, ride: null });
+const empty = () => ({ booking: null, status: 'idle', driver: null, from: null, ride: null });
 let state = empty();
 const clients = new Set();
 
@@ -73,7 +73,7 @@ function onMessage(client, text) {
       if (!msg.booking?.pickup || !msg.booking?.dropoff) return;
       // A new confirmation replaces whatever was on the table; between takes
       // the crew resets the phone rather than the laptop.
-      state = { booking: msg.booking, status: 'pending', driver: null, ride: null };
+      state = { booking: msg.booking, status: 'pending', driver: null, from: null, ride: null };
       broadcast();
       break;
 
@@ -89,7 +89,13 @@ function onMessage(client, text) {
         send(client, state);
         return;
       }
-      state = { ...state, status: 'accepted', driver: msg.driver, ride: 'toPickup' };
+      state = {
+        ...state,
+        status: 'accepted',
+        driver: msg.driver,
+        from: validPlace(msg.from) ? msg.from : null,
+        ride: 'toPickup',
+      };
       broadcast();
       break;
 
@@ -116,6 +122,14 @@ function onMessage(client, text) {
 }
 
 // --- minimal server-side WebSocket -----------------------------------------
+
+const validPlace = (place) =>
+  Number.isFinite(place?.lat) &&
+  Number.isFinite(place?.lon) &&
+  place.lat > -90 &&
+  place.lat < 90 &&
+  place.lon > -180 &&
+  place.lon < 180;
 
 function feed(client, chunk) {
   client.buffer = Buffer.concat([client.buffer, chunk]);
