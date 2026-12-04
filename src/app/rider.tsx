@@ -11,6 +11,7 @@ import { playCue, successFeedback, tapFeedback, speak } from '../lib/feedback';
 import type { Place } from '../lib/types';
 import { nearbyPlace, useDevicePlace } from '../lib/useDevicePlace';
 import { MapSurface, type MapPin } from '../map/MapSurface';
+import { lan } from '../net/lan';
 import { formatEta, formatKm, formatPeso } from '../nav/geo';
 import { routeLine } from '../nav/graph';
 import { useNavSim, useRoute } from '../sim/useNavSim';
@@ -27,6 +28,8 @@ export default function RiderScreen() {
   const booking = useApp((s) => s.booking);
   const driver = useApp((s) => s.driver);
   const patchBooking = useApp((s) => s.patchBooking);
+  const gps = useApp((s) => s.gps);
+  const lanStatus = useApp((s) => s.lanStatus);
   const speed = useApp((s) => s.speed);
 
   const [query, setQuery] = useState('');
@@ -35,7 +38,7 @@ export default function RiderScreen() {
 
   // The rider's own position, not the script's coffee shop. The simulated
   // driver starts a short drive away so the "on the way" card has a countdown.
-  const here = useDevicePlace(booking.pickup);
+  const here = useDevicePlace(booking.pickup, gps);
   const driverFrom = useMemo(() => nearbyPlace(here, 1500, 210), [here]);
 
   const approach = useRoute(driverFrom, here);
@@ -51,11 +54,12 @@ export default function RiderScreen() {
   });
 
   useEffect(() => {
-    if (phase === 'matching') {
-      const id = setTimeout(() => setPhase('arriving'), 2600);
-      return () => clearTimeout(id);
-    }
-  }, [phase, setPhase]);
+    // With a live host laptop, the booking waits for a real acceptance. The
+    // two-second auto-match stays for solo/offline takes.
+    if (phase !== 'matching' || lanStatus === 'online') return;
+    const id = setTimeout(() => setPhase('arriving'), 2600);
+    return () => clearTimeout(id);
+  }, [phase, lanStatus, setPhase]);
 
   useEffect(() => {
     if (phase === 'arriving') playCue('accept');
@@ -216,6 +220,16 @@ export default function RiderScreen() {
               style={{ marginBottom: insets.bottom + space(4) }}
               onPress={() => {
                 successFeedback();
+                // The booking carries the rider's real pickup, so the driver
+                // phone shows the same place the rider is standing on.
+                const confirmed = {
+                  ...booking,
+                  pickup: here,
+                  km,
+                  etaMin: Math.round(minutes),
+                };
+                patchBooking(confirmed);
+                lan.book(confirmed);
                 setPhase('matching');
               }}
             />
@@ -295,6 +309,16 @@ export default function RiderScreen() {
                 <View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: p.lime, opacity: 0.35 + i * 0.25 }} />
               ))}
             </View>
+            <Button
+              title="Cancel"
+              variant="ghost"
+              style={{ marginTop: space(4) }}
+              onPress={() => {
+                tapFeedback();
+                lan.cancel();
+                setPhase('home');
+              }}
+            />
           </Sheet>
         ) : null}
 
@@ -332,6 +356,7 @@ export default function RiderScreen() {
               style={{ marginTop: space(4) }}
               onPress={() => {
                 successFeedback();
+                lan.ride('inTrip');
                 setPhase('inTrip');
               }}
             />
@@ -362,6 +387,7 @@ export default function RiderScreen() {
               variant="ghost"
               onPress={() => {
                 playCue('complete');
+                lan.ride('complete');
                 setPhase('receipt');
               }}
             />

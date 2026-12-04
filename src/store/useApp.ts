@@ -6,7 +6,9 @@ import type {
   Booking,
   DriverPhase,
   DriverProfile,
+  LanStatus,
   PaletteName,
+  Place,
   RiderPhase,
   RiderProfile,
   Role,
@@ -51,6 +53,16 @@ const defaultDriver: DriverProfile = {
   trips: 1842,
 };
 
+/** Scripted start when GPS is denied, outside the map, or spoofed in Crew. */
+export const defaultDriverStart: Place = {
+  id: 'driver:home',
+  name: 'Your location',
+  area: 'Novaliches, Quezon City',
+  lat: 14.7252,
+  lon: 121.0346,
+  kind: 'start',
+};
+
 interface AppState {
   hydrated: boolean;
   role: Role;
@@ -59,6 +71,7 @@ interface AppState {
   riderPhase: RiderPhase;
   driver: DriverProfile;
   rider: RiderProfile;
+  driverStart: Place;
   booking: Booking;
   /** Take-safe mode: the request card never times out while frozen. */
   frozen: boolean;
@@ -68,12 +81,18 @@ interface AppState {
   speed: number;
   /** Rider-side ride progress 0..1, driven by the nav simulator. */
   progress: number;
+  /** Use the phone's real GPS. Off falls back to the Crew pickup / driver start. */
+  gps: boolean;
+  /** Empty = infer the host laptop from the Metro dev server. */
+  lanServer: string;
+  lanStatus: LanStatus;
 
   setRole: (role: Role) => void;
   setPalette: (palette: PaletteName) => void;
   patchBooking: (patch: Partial<Booking>) => void;
   patchDriver: (patch: Partial<DriverProfile>) => void;
   patchRider: (patch: Partial<RiderProfile>) => void;
+  patchDriverStart: (patch: Partial<Place>) => void;
   setDriverPhase: (phase: DriverPhase) => void;
   setRiderPhase: (phase: RiderPhase) => void;
   setProgress: (progress: number) => void;
@@ -81,6 +100,8 @@ interface AppState {
   setVoice: (voice: boolean) => void;
   setMuted: (muted: boolean) => void;
   setSpeed: (speed: number) => void;
+  setGps: (gps: boolean) => void;
+  setLanServer: (lanServer: string) => void;
   resetTake: () => void;
   importSession: (json: string) => string | null;
   exportSession: () => string;
@@ -93,12 +114,16 @@ const initial = {
   riderPhase: 'home' as RiderPhase,
   driver: defaultDriver,
   rider: { name: 'Migs', rating: 4.8 } as RiderProfile,
+  driverStart: defaultDriverStart,
   booking: defaultBooking,
   frozen: false,
   voice: true,
   muted: false,
   speed: 1,
   progress: 0,
+  gps: true,
+  lanServer: '',
+  lanStatus: 'off' as LanStatus,
 };
 
 export const useApp = create<AppState>()(
@@ -112,6 +137,8 @@ export const useApp = create<AppState>()(
       patchBooking: (patch) => set({ booking: { ...get().booking, ...patch } }),
       patchDriver: (patch) => set({ driver: { ...get().driver, ...patch } }),
       patchRider: (patch) => set({ rider: { ...get().rider, ...patch } }),
+      patchDriverStart: (patch) =>
+        set({ driverStart: { ...get().driverStart, ...patch } }),
       setDriverPhase: (driverPhase) => set({ driverPhase }),
       setRiderPhase: (riderPhase) => set({ riderPhase }),
       setProgress: (progress) => set({ progress }),
@@ -119,6 +146,8 @@ export const useApp = create<AppState>()(
       setVoice: (voice) => set({ voice }),
       setMuted: (muted) => set({ muted }),
       setSpeed: (speed) => set({ speed }),
+      setGps: (gps) => set({ gps }),
+      setLanServer: (lanServer) => set({ lanServer }),
 
       resetTake: () =>
         set({
@@ -129,9 +158,10 @@ export const useApp = create<AppState>()(
         }),
 
       exportSession: () => {
-        const { role, palette, driver, rider, booking, driverPhase, riderPhase } = get();
+        const { role, palette, driver, rider, driverStart, booking, driverPhase, riderPhase, gps } =
+          get();
         return JSON.stringify(
-          { v: 1, role, palette, driver, rider, booking, driverPhase, riderPhase },
+          { v: 1, role, palette, driver, rider, driverStart, booking, driverPhase, riderPhase, gps },
           null,
           2,
         );
@@ -146,9 +176,11 @@ export const useApp = create<AppState>()(
             palette: data.palette ?? get().palette,
             driver: { ...get().driver, ...data.driver },
             rider: { ...get().rider, ...data.rider },
+            driverStart: data.driverStart ?? get().driverStart,
             booking: { ...get().booking, ...data.booking },
             driverPhase: data.driverPhase ?? get().driverPhase,
             riderPhase: data.riderPhase ?? get().riderPhase,
+            gps: data.gps ?? get().gps,
           });
           return null;
         } catch {
@@ -168,11 +200,14 @@ export const useApp = create<AppState>()(
         riderPhase: s.riderPhase,
         driver: s.driver,
         rider: s.rider,
+        driverStart: s.driverStart,
         booking: s.booking,
         frozen: s.frozen,
         voice: s.voice,
         muted: s.muted,
         speed: s.speed,
+        gps: s.gps,
+        lanServer: s.lanServer,
       }),
     },
   ),

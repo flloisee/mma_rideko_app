@@ -1,6 +1,9 @@
 export type Role = 'rider' | 'driver';
 export type PaletteName = 'night' | 'day';
 
+/** Live connection to the host laptop that relays bookings between phones. */
+export type LanStatus = 'off' | 'connecting' | 'online';
+
 /** Driver states the screenplay actually shows, in order. */
 export type DriverPhase =
   | 'offline'

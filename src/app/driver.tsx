@@ -6,24 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Attribution, Avatar, PinRow, Rating, TurnBanner, Wordmark } from '../components/ride';
 import { Button, Divider, Label, Pill, Screen, Sheet } from '../components/ui';
 import { playCue, speak, successFeedback, tapFeedback } from '../lib/feedback';
-import type { Place } from '../lib/types';
 import { useDevicePlace } from '../lib/useDevicePlace';
 import { MapSurface, type MapPin } from '../map/MapSurface';
+import { lan } from '../net/lan';
 import { formatEta, formatKm, formatPeso } from '../nav/geo';
 import { routeLine } from '../nav/graph';
 import { useNavSim, useRoute } from '../sim/useNavSim';
 import { useApp } from '../store/useApp';
 import { font, numeric, space, type, usePalette } from '../theme';
-
-/** Scripted fallback when GPS is denied or outside the baked map. */
-const HOME: Place = {
-  id: 'driver:home',
-  name: 'Your location',
-  area: 'Novaliches, Quezon City',
-  lat: 14.7252,
-  lon: 121.0346,
-  kind: 'start',
-};
 
 /** A take can run several minutes; the crew can jump to expired anyway. */
 const REQUEST_MS = 240_000;
@@ -37,10 +27,13 @@ export default function DriverScreen() {
   const setPhase = useApp((s) => s.setDriverPhase);
   const booking = useApp((s) => s.booking);
   const driver = useApp((s) => s.driver);
+  const driverStart = useApp((s) => s.driverStart);
+  const gps = useApp((s) => s.gps);
+  const lanStatus = useApp((s) => s.lanStatus);
   const frozen = useApp((s) => s.frozen);
   const speed = useApp((s) => s.speed);
 
-  const start = useDevicePlace(HOME);
+  const start = useDevicePlace(driverStart, gps);
   const toPickup = useRoute(start, booking.pickup);
   const trip = useRoute(booking.pickup, booking.dropoff);
 
@@ -54,12 +47,12 @@ export default function DriverScreen() {
   });
 
   // The request card expires on its own only when the operator has not frozen
-  // the take, so a long scene never loses its card.
+  // the take and no LAN session is deciding the request's fate.
   useEffect(() => {
-    if (phase !== 'request' || frozen) return;
+    if (phase !== 'request' || frozen || lanStatus === 'online') return;
     const id = setTimeout(() => setPhase('expired'), REQUEST_MS);
     return () => clearTimeout(id);
-  }, [phase, frozen, setPhase]);
+  }, [phase, frozen, lanStatus, setPhase]);
 
   useEffect(() => {
     if (phase === 'request') playCue('request');
@@ -227,6 +220,7 @@ export default function DriverScreen() {
                 style={{ flex: 1 }}
                 onPress={() => {
                   tapFeedback();
+                  lan.decline();
                   setPhase('waiting');
                 }}
               />
@@ -235,6 +229,7 @@ export default function DriverScreen() {
                 style={{ flex: 1.6 }}
                 onPress={() => {
                   successFeedback();
+                  lan.accept(driver);
                   setPhase('toPickup');
                 }}
               />
@@ -263,6 +258,7 @@ export default function DriverScreen() {
               title="I'm here"
               onPress={() => {
                 successFeedback();
+                lan.ride('atPickup');
                 setPhase('atPickup');
               }}
             />
@@ -290,6 +286,7 @@ export default function DriverScreen() {
               title="Start trip"
               onPress={() => {
                 successFeedback();
+                lan.ride('inTrip');
                 setPhase('inTrip');
               }}
             />
@@ -318,6 +315,7 @@ export default function DriverScreen() {
             <Button
               title="Complete trip"
               onPress={() => {
+                lan.ride('complete');
                 setPhase('complete');
               }}
             />
@@ -348,6 +346,7 @@ export default function DriverScreen() {
               style={{ marginTop: space(5) }}
               onPress={() => {
                 tapFeedback();
+                lan.end();
                 setPhase('waiting');
               }}
             />
@@ -373,6 +372,7 @@ export default function DriverScreen() {
               style={{ marginTop: space(5) }}
               onPress={() => {
                 tapFeedback();
+                lan.hello();
                 setPhase('waiting');
               }}
             />
@@ -391,6 +391,7 @@ export default function DriverScreen() {
               style={{ marginTop: space(5) }}
               onPress={() => {
                 successFeedback();
+                lan.hello();
                 setPhase('waiting');
               }}
             />

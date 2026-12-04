@@ -1,14 +1,16 @@
 # RideKo
 
 A motorcycle ride-hailing app built as a **film prop**. It looks and behaves
-like the real thing on camera, but there is no backend, no payments and no real
-passengers. Everything — map tiles, road graph, routing, voice — runs from the
-phone with the network switched off.
+like the real thing on camera, but there is no internet backend, no payments
+and no real passengers. Everything — map tiles, road graph, routing, voice —
+runs from the phone with the network switched off. Two phones can share one
+booking over the shoot's LAN through a tiny relay on the host laptop.
 
 - Expo (SDK 58) + TypeScript + expo-router
 - OpenStreetMap data baked into the bundle, drawn on a canvas inside a WebView
 - Offline A\* routing over a 155k-node road graph
 - Turn-by-turn banner, spoken guidance, real device GPS in both roles
+- LAN WebSocket session so the driver sees the rider's booking and accepts it
 - Crew panel for setting up each take
 
 MIT licensed. Map data © OpenStreetMap contributors, ODbL.
@@ -30,6 +32,37 @@ npx eas-cli build --profile preview --platform android
 
 `expo-router` opens `src/app/` — every file there is a screen.
 
+## Two phones on a LAN
+
+The host laptop relays bookings between the rider and driver phones over
+WebSockets. Nothing leaves the LAN.
+
+```bash
+npm run server        # host laptop, port 8787
+npx expo start        # same laptop
+```
+
+Both phones load the app from the laptop as usual. The app infers the laptop
+address from Metro; if that is not possible (production build, or Metro on
+another machine), type the laptop IP in **Crew → LAN LINK** (for example
+`192.168.1.5:8787`). The dot next to it turns lime when connected. iOS asks for
+**Local Network** permission on the first connection — allow it before the
+take.
+
+1. Rider picks a drop-off and confirms. The booking appears on the driver
+   phone as a request.
+2. Driver accepts. The rider moves to "driver on the way" with the accepting
+   driver's real name, vehicle, plate and rating.
+3. The driver's **I'm here / Start trip / Complete trip** update the rider's
+   screen. The rider can cancel while matching.
+
+Without the server — or if it drops mid-take — the app falls back to the
+original scripted solo flow: the rider's matching auto-advances after ~2.6 s,
+the driver's request card expires after 4 minutes unless frozen, and Crew can
+jump the driver through every state. It keeps retrying the relay in the
+background. A booking confirmed while the relay was down is not replayed when
+it comes back; use **Cancel** on the rider and confirm again.
+
 ## Screens
 
 | Route | What it is |
@@ -46,8 +79,12 @@ build covers both.
 ## Crew panel
 
 - **This phone** — driver or rider, night or day palette
-- **Route** — pickup, drop-off, offer fare, trip fare, PIN, passenger name;
-  search or tap **Pick on map** to choose any point on the offline map
+- **Route** — pickup, drop-off, driver start, offer fare, trip fare, PIN,
+  passenger name; search or tap **Pick on map** to choose any point on the
+  offline map
+- **Location** — use the phone's true GPS, or spoof it with the Crew pickup /
+  driver start
+- **LAN link** — host laptop address and live connection status
 - **Driver** — name, vehicle, plate, rating (4.9 / 4.7 / 4.4 for the arc)
 - **Jump to state** — puts the driver app in any state in one tap
 - **Take** — freeze the request card, voice on/off, mute all sound, sim speed
@@ -77,7 +114,8 @@ Nothing fetches at runtime. Aircraft mode is the intended operating mode:
 - Voice uses the on-device speech synthesiser
 
 The one thing that needs the network is a first `expo start` (Metro). Install a
-build on the phone and the network is never needed again.
+build on the phone and the network is never needed again. The two-phone LAN
+session is a local WebSocket on the same network — no internet, DNS or cloud.
 
 ## Rebuilding the map data
 
@@ -136,9 +174,13 @@ Reset between takes with **Reset this take**.
   button returns to the app's camera and zoom for the current phase.
 - GPS is requested in both roles. A fix only counts if it lands inside the
   baked map box; otherwise the scripted start/pickup is used, so shooting in a
-  studio with location denied still works.
-- Any point inside the box can be chosen as a pickup or drop-off from Crew, or
-  as a drop-off from the rider's search screen; the route snaps to the nearest
-  road.
+  studio with location denied still works. **Crew → Location** turns the real
+  fix off entirely so the pickup / driver start chosen in Crew is used.
+- Any point inside the box can be chosen as a pickup, drop-off or driver start
+  from Crew, or as a drop-off from the rider's search screen; the route snaps
+  to the nearest road.
+- The LAN relay holds one booking in memory and trusts everyone on the
+  network: no accounts, no auth, plain `ws://`. Run it on the shoot's own
+  router, not a public network. It needs Node on the host laptop.
 - Only the RideKo app is built here. The other phone-screen props in the script
   (wallet, lending, group chat) are out of scope.

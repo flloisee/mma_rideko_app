@@ -8,6 +8,7 @@
     "expo": "~58.1.1",
     "expo-asset": "~58.0.21",
     "expo-audio": "~58.0.12",
+    "expo-build-properties": "~58.0.12",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.16",
     "expo-font": "~58.0.12",
@@ -43,7 +44,8 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "region:fetch": "node scripts/fetch-osm.mjs",
-    "region:build": "node scripts/build-region.mjs"
+    "region:build": "node scripts/build-region.mjs",
+    "server": "node scripts/rideko-server.mjs"
   },
   "private": true
 }
