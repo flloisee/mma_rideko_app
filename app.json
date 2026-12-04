@@ -12,7 +12,11 @@
       "supportsTablet": false,
       "bundleIdentifier": "ph.rideko.prop",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "RideKo uses your location to show your position on the map."
+        "NSLocationWhenInUseUsageDescription": "RideKo uses your location to show your position on the map.",
+        "NSLocalNetworkUsageDescription": "RideKo connects to the host laptop on your local network for live bookings.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
       }
     },
     "android": {
@@ -49,6 +53,14 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "RideKo uses your location to show your position on the map."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
         }
       ]
     ]

@@ -9,6 +9,7 @@ import { MapPicker } from '../components/MapPicker';
 import { Button, Label, Screen } from '../components/ui';
 import { searchPlaces } from '../data/region';
 import type { DriverPhase, Place, Role } from '../lib/types';
+import { lan, lanUrl } from '../net/lan';
 import { useApp } from '../store/useApp';
 import { font, numeric, radius, space, type as t, usePalette } from '../theme';
 
@@ -29,8 +30,8 @@ export default function CrewScreen() {
   const router = useRouter();
 
   const app = useApp();
-  const [pickTarget, setPickTarget] = useState<'pickup' | 'dropoff' | null>(null);
-  const [mapTarget, setMapTarget] = useState<'pickup' | 'dropoff' | null>(null);
+  const [pickTarget, setPickTarget] = useState<'pickup' | 'dropoff' | 'driverStart' | null>(null);
+  const [mapTarget, setMapTarget] = useState<'pickup' | 'dropoff' | 'driverStart' | null>(null);
   const [placeQuery, setPlaceQuery] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -51,7 +52,8 @@ export default function CrewScreen() {
 
   const pick = (place: Place) => {
     if (pickTarget === 'pickup') app.patchBooking({ pickup: place });
-    else app.patchBooking({ dropoff: place });
+    else if (pickTarget === 'dropoff') app.patchBooking({ dropoff: place });
+    else if (pickTarget === 'driverStart') app.patchDriverStart(place);
     setPickTarget(null);
     setPlaceQuery('');
   };
@@ -106,12 +108,20 @@ export default function CrewScreen() {
               setPlaceQuery('');
             }}
           />
+          <TapRow
+            label="DRIVER START"
+            value={app.driverStart.name}
+            onPress={() => {
+              setPickTarget('driverStart');
+              setPlaceQuery('');
+            }}
+          />
           {pickTarget ? (
             <View style={{ marginTop: space(2) }}>
               <TextInput
                 value={placeQuery}
                 onChangeText={setPlaceQuery}
-                placeholder={`Search ${pickTarget}…`}
+                placeholder={`Search ${pickTarget === 'driverStart' ? 'driver start' : pickTarget}…`}
                 placeholderTextColor={p.faint}
                 autoFocus
                 style={{
@@ -179,6 +189,48 @@ export default function CrewScreen() {
           />
         </Section>
 
+        <Section title="LOCATION">
+          <Toggle
+            label="Use device GPS"
+            hint="Off spoofs with the Crew pickup / driver start"
+            value={app.gps}
+            onChange={app.setGps}
+          />
+        </Section>
+
+        <Section title="LAN LINK">
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
+            <View
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: 4,
+                backgroundColor: app.lanStatus === 'online' ? p.lime : p.faint,
+              }}
+            />
+            <Text style={[t.body, { color: p.text }]}>
+              {app.lanStatus === 'online'
+                ? 'Connected to host'
+                : app.lanStatus === 'connecting'
+                  ? 'Connecting…'
+                  : 'Not connected'}
+            </Text>
+          </View>
+          <Field
+            label="SERVER"
+            value={app.lanServer}
+            onChange={app.setLanServer}
+            placeholder="192.168.1.5:8787"
+            autoCapitalize="none"
+          />
+          <Text style={[t.label, { color: p.faint, marginTop: space(2) }]}>
+            {lanUrl(app.lanServer) || 'Enter the host laptop address.'}
+          </Text>
+          <Text style={[t.label, { color: p.faint, marginTop: space(1) }]}>
+            Run “npm run server” on the laptop. Blank uses the Metro host.
+          </Text>
+        </Section>
+
         <Section title="DRIVER">
           <Field label="NAME" value={app.driver.name} onChange={(v) => app.patchDriver({ name: v })} />
           <Field
@@ -207,6 +259,9 @@ export default function CrewScreen() {
                 label={s.label}
                 active={app.driverPhase === s.key}
                 onPress={() => {
+                  if (s.key === 'toPickup') lan.accept(app.driver);
+                  else if (s.key === 'atPickup' || s.key === 'inTrip' || s.key === 'complete')
+                    lan.ride(s.key);
                   app.setDriverPhase(s.key);
                   if (app.role !== 'driver') chooseRole('driver');
                 }}
@@ -281,12 +336,20 @@ export default function CrewScreen() {
 
       <MapPicker
         visible={mapTarget !== null}
-        initial={mapTarget === 'dropoff' ? app.booking.dropoff : app.booking.pickup}
+        initial={
+          mapTarget === 'dropoff'
+            ? app.booking.dropoff
+            : mapTarget === 'driverStart'
+              ? app.driverStart
+              : app.booking.pickup
+        }
         night={app.palette === 'night'}
-        title={mapTarget === 'dropoff' ? 'Drop-off' : 'Pickup'}
+        title={mapTarget === 'dropoff' ? 'Drop-off' : mapTarget === 'driverStart' ? 'Driver start' : 'Pickup'}
         onClose={() => setMapTarget(null)}
         onPick={(place) => {
-          app.patchBooking(mapTarget === 'dropoff' ? { dropoff: place } : { pickup: place });
+          if (mapTarget === 'dropoff') app.patchBooking({ dropoff: place });
+          else if (mapTarget === 'driverStart') app.patchDriverStart(place);
+          else app.patchBooking({ pickup: place });
           setMapTarget(null);
           setPickTarget(null);
           setPlaceQuery('');
@@ -342,11 +405,15 @@ function Field({
   value,
   onChange,
   keyboardType,
+  placeholder,
+  autoCapitalize,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   keyboardType?: 'default' | 'number-pad';
+  placeholder?: string;
+  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
 }) {
   const p = usePalette();
   return (
@@ -358,6 +425,10 @@ function Field({
         value={value}
         onChangeText={onChange}
         keyboardType={keyboardType}
+        placeholder={placeholder}
+        placeholderTextColor={p.faint}
+        autoCapitalize={autoCapitalize}
+        autoCorrect={false}
         style={{
           backgroundColor: p.surface,
           borderRadius: radius.sm,

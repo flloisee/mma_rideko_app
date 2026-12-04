@@ -7,11 +7,13 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { useApp } from '../store/useApp';
+import { useLanLink } from '../net/lan';
 
 export default function RootLayout() {
   // A phone in a handlebar mount must never dim mid-take.
   useKeepAwake();
   const palette = useApp((s) => s.palette);
+  useLanLink();
 
   // Cues are part of the take; do not let the ringer switch silence them.
   useEffect(() => {

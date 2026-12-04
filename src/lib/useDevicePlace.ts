@@ -12,13 +12,15 @@ const inBox = (lat: number, lon: number) =>
 /**
  * Real device position, when it is inside the mapped area. Anything outside
  * falls back to the scripted location, so shooting in a studio nowhere near
- * Quezon City still produces a sane route.
+ * Quezon City still produces a sane route. `live` off returns the fallback
+ * immediately, which is how Crew spoofs a location.
  */
-export function useDevicePlace(fallback: Place): Place {
+export function useDevicePlace(fallback: Place, live = true): Place {
   const [place, setPlace] = useState<Place | null>(null);
 
   useEffect(() => {
-    let live = true;
+    if (!live) return;
+    let alive = true;
 
     (async () => {
       try {
@@ -36,9 +38,11 @@ export function useDevicePlace(fallback: Place): Place {
         const { latitude, longitude } = pos.coords;
         if (!inBox(latitude, longitude)) return;
 
-        if (live)
+        if (alive)
           setPlace({
-            id: 'device:start',
+            // Coordinates in the id keep two phones' fixes from colliding in
+            // route cache keys when both report "Your location".
+            id: `device:${latitude.toFixed(5)},${longitude.toFixed(5)}`,
             name: 'Your location',
             area: 'Current location',
             lat: latitude,
@@ -52,11 +56,11 @@ export function useDevicePlace(fallback: Place): Place {
     })();
 
     return () => {
-      live = false;
+      alive = false;
     };
-  }, []);
+  }, [live]);
 
-  return place ?? fallback;
+  return live ? (place ?? fallback) : fallback;
 }
 
 /**
