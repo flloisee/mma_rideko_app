@@ -130,7 +130,7 @@ export default function CrewScreen() {
                   borderWidth: StyleSheet.hairlineWidth,
                   borderColor: p.line,
                   color: p.text,
-                  height: 46,
+                  height: 48,
                   paddingHorizontal: space(3),
                   ...t.body,
                 }}
@@ -138,7 +138,7 @@ export default function CrewScreen() {
               <Button
                 title="Pick on map"
                 variant="quiet"
-                style={{ marginTop: space(2), height: 44 }}
+                style={{ marginTop: space(2) }}
                 onPress={() => {
                   Keyboard.dismiss();
                   setMapTarget(pickTarget);
@@ -239,7 +239,7 @@ export default function CrewScreen() {
             onChange={(v) => app.patchDriver({ vehicle: v })}
           />
           <Field label="PLATE" value={app.driver.plate} onChange={(v) => app.patchDriver({ plate: v })} />
-          <View style={{ flexDirection: 'row', gap: space(2) }}>
+          <View style={{ flexDirection: 'row', gap: space(2), marginTop: space(3) }}>
             {[4.9, 4.7, 4.4].map((r) => (
               <Choice
                 key={r}
@@ -296,7 +296,7 @@ export default function CrewScreen() {
             <Button
               title="Copy setup"
               variant="quiet"
-              style={{ flex: 1, height: 48 }}
+              style={{ flex: 1 }}
               onPress={async () => {
                 await Clipboard.setStringAsync(app.exportSession());
                 say('Setup copied');
@@ -305,7 +305,7 @@ export default function CrewScreen() {
             <Button
               title="Paste setup"
               variant="quiet"
-              style={{ flex: 1, height: 48 }}
+              style={{ flex: 1 }}
               onPress={async () => {
                 const text = await Clipboard.getStringAsync();
                 const error = app.importSession(text);
@@ -316,7 +316,7 @@ export default function CrewScreen() {
           <Button
             title="Reset this take"
             variant="ghost"
-            style={{ marginTop: space(3), height: 48 }}
+            style={{ marginTop: space(3) }}
             onPress={() => {
               app.resetTake();
               say('Reset');
@@ -324,14 +324,14 @@ export default function CrewScreen() {
           />
         </Section>
 
-        <Text style={[t.label, { color: p.faint, marginTop: space(4), textAlign: 'center' }]}>
-          Map data © OpenStreetMap contributors
-        </Text>
-        {notice ? (
-          <Text style={[t.label, { color: p.lime, marginTop: space(2), textAlign: 'center' }]}>
-            {notice}
+        <View style={{ minHeight: 36, marginTop: space(4), justifyContent: 'center', gap: space(1) }}>
+          {notice ? (
+            <Text style={[t.label, { color: p.lime, textAlign: 'center' }]}>{notice}</Text>
+          ) : null}
+          <Text style={[t.label, { color: p.faint, textAlign: 'center' }]}>
+            Map data © OpenStreetMap contributors
           </Text>
-        ) : null}
+        </View>
       </ScrollView>
 
       <MapPicker
@@ -364,9 +364,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   const p = usePalette();
   return (
     <View style={{ marginBottom: space(6) }}>
-      <Text style={[t.micro, { color: p.faint, fontFamily: font.medium, marginBottom: space(3) }]}>
-        {title}
-      </Text>
+      <Label style={{ color: p.faint, marginBottom: space(3) }}>{title}</Label>
       {children}
     </View>
   );
@@ -379,7 +377,7 @@ function Choice({ label, active, onPress }: { label: string; active: boolean; on
       onPress={onPress}
       style={({ pressed }) => ({
         paddingHorizontal: space(4),
-        height: 42,
+        height: 44,
         borderRadius: radius.pill,
         justifyContent: 'center',
         backgroundColor: active ? p.lime : p.surface,
@@ -418,9 +416,7 @@ function Field({
   const p = usePalette();
   return (
     <View style={{ flex: 1, marginTop: space(3) }}>
-      <Text style={[t.micro, { color: p.faint, fontFamily: font.medium, marginBottom: 4 }]}>
-        {label}
-      </Text>
+      <Label style={{ color: p.faint, marginBottom: space(1) }}>{label}</Label>
       <TextInput
         value={value}
         onChangeText={onChange}
@@ -435,7 +431,7 @@ function Field({
           borderWidth: StyleSheet.hairlineWidth,
           borderColor: p.line,
           color: p.text,
-          height: 46,
+          height: 48,
           paddingHorizontal: space(3),
           ...t.body,
           ...numeric,
@@ -476,7 +472,7 @@ function Toggle({
           width: 48,
           height: 28,
           borderRadius: 14,
-          backgroundColor: value ? p.lime : p.raised,
+          backgroundColor: value ? p.lime : p.line,
           padding: 3,
           alignItems: value ? 'flex-end' : 'flex-start',
         }}
@@ -501,7 +497,7 @@ function TapRow({ label, value, onPress }: { label: string; value: string; onPre
       })}
     >
       <View>
-        <Text style={[t.micro, { color: p.faint, fontFamily: font.medium }]}>{label}</Text>
+        <Label style={{ color: p.faint }}>{label}</Label>
         <Text style={[t.body, { color: p.text, marginTop: 2 }]} numberOfLines={1}>
           {value}
         </Text>

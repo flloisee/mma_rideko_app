@@ -4,11 +4,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Wordmark } from '../components/ride';
-import { Label, Screen } from '../components/ui';
+import { Screen } from '../components/ui';
 import { tapFeedback } from '../lib/feedback';
 import type { Role } from '../lib/types';
 import { useApp } from '../store/useApp';
-import { space, type, usePalette } from '../theme';
+import { radius, space, type, usePalette } from '../theme';
 
 /** Which side of the ride this phone plays. */
 export default function Index() {
@@ -39,18 +39,13 @@ export default function Index() {
         <Wordmark size={24} />
 
         <View style={{ marginTop: space(12) }}>
-          <Label>WELCOME</Label>
-          <Text style={[type.hero, { color: p.text, marginTop: space(2), fontSize: 34, lineHeight: 38 }]}>
-            How is this phone used?
-          </Text>
+          <Text style={[type.display, { color: p.text }]}>How is this phone used?</Text>
           <Text style={[type.body, { color: p.dim, marginTop: space(3) }]}>
             Pick a side for this take. You can switch in Crew at any time.
           </Text>
         </View>
 
-        <View style={{ flex: 1 }} />
-
-        <View style={{ gap: space(3) }}>
+        <View style={{ gap: space(3), marginTop: space(8) }}>
           <RoleCard
             icon="two-wheeler"
             title="Driver"
@@ -65,7 +60,9 @@ export default function Index() {
           />
         </View>
 
-        <Text style={[type.label, { color: p.faint, textAlign: 'center', marginTop: space(6) }]}>
+        <View style={{ flex: 1 }} />
+
+        <Text style={[type.label, { color: p.faint, textAlign: 'center' }]}>
           Hold the wordmark for Crew settings.
         </Text>
       </View>
@@ -95,7 +92,7 @@ function RoleCard({
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: p.surface,
-        borderRadius: 22,
+        borderRadius: radius.lg,
         borderWidth: StyleSheet.hairlineWidth,
         borderColor: p.line,
         padding: space(4),

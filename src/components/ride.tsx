@@ -4,8 +4,9 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { RouteStep } from '../lib/types';
-import { font, numeric, radius, space, type, usePalette } from '../theme';
+import { numeric, radius, space, type, usePalette } from '../theme';
 import { formatKm } from '../nav/geo';
+import { Label } from './ui';
 
 export function Wordmark({ size = 20 }: { size?: number }) {
   const p = usePalette();
@@ -60,8 +61,8 @@ export function Attribution() {
           bottom: insets.bottom + 4,
           alignSelf: 'center',
           color: p.faint,
-          fontSize: 9,
-          opacity: 0.55,
+          fontSize: 10,
+          opacity: 0.75,
         },
       ]}
     >
@@ -116,14 +117,7 @@ export function TurnBanner({
         <MaterialIcons name={ICON[step.direction]} size={22} color={arrive ? p.lime : p.text} />
       </View>
       <View style={{ marginLeft: space(3), flex: 1 }}>
-        <Text
-          style={[
-            type.micro,
-            { color: p.dim, fontFamily: font.medium, letterSpacing: 0.8 },
-          ]}
-        >
-          {arrive ? 'DESTINATION' : `IN ${formatKm(distance).toUpperCase()}`}
-        </Text>
+        <Label>{arrive ? 'DESTINATION' : `IN ${formatKm(distance)}`}</Label>
         <Text
           numberOfLines={1}
           style={[type.head, { color: p.text, fontSize: 17, marginTop: 2 }]}
@@ -171,7 +165,7 @@ export function PinRow({
             height: 9,
             borderRadius: kind === 'pickup' ? 5 : 2,
             backgroundColor: kind === 'pickup' ? p.text : p.lime,
-            marginTop: 5,
+            marginTop: 4,
           }}
         />
         {!last ? <View style={{ flex: 1, width: 1.5, backgroundColor: p.line, marginTop: 4 }} /> : null}

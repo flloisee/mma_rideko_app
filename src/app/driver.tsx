@@ -13,7 +13,7 @@ import { formatEta, formatKm, formatPeso } from '../nav/geo';
 import { routeLine } from '../nav/graph';
 import { useNavSim, useRoute } from '../sim/useNavSim';
 import { useApp } from '../store/useApp';
-import { font, numeric, space, type, usePalette } from '../theme';
+import { numeric, space, type, usePalette } from '../theme';
 
 /** A take can run several minutes; the crew can jump to expired anyway. */
 const REQUEST_MS = 240_000;
@@ -142,7 +142,14 @@ export default function DriverScreen() {
         gray={dead}
       />
 
-      {dead ? <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,8,10,0.45)' }]} /> : null}
+      {dead ? (
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: night ? 'rgba(6,8,10,0.45)' : 'rgba(244,241,234,0.55)' },
+          ]}
+        />
+      ) : null}
 
       {/* top chrome */}
       <View style={{ position: 'absolute', top: insets.top + 10, left: space(5), right: space(5) }}>
@@ -151,8 +158,8 @@ export default function DriverScreen() {
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Wordmark />
-            <Pill tone={phase === 'offline' ? 'plain' : 'lime'}>
-              {phase === 'offline' ? 'OFFLINE' : phase === 'waiting' ? 'ONLINE' : 'ON A TRIP'}
+            <Pill tone={dead ? 'plain' : 'lime'}>
+              {dead ? 'OFFLINE' : phase === 'waiting' || phase === 'request' ? 'ONLINE' : 'ON A TRIP'}
             </Pill>
           </View>
         )}
@@ -360,14 +367,7 @@ export default function DriverScreen() {
         {phase === 'expired' ? (
           <Sheet style={{ paddingBottom: insets.bottom + space(4) }}>
             <Label>BOOKING</Label>
-            <Text
-              style={[
-                type.hero,
-                { color: p.faint, marginTop: space(2), letterSpacing: 2, fontSize: 34 },
-              ]}
-            >
-              EXPIRED
-            </Text>
+            <Text style={[type.title, { color: p.faint, marginTop: space(2) }]}>EXPIRED</Text>
             <Text style={[type.body, { color: p.dim, marginTop: space(3) }]}>
               Another driver took this booking.
             </Text>
@@ -412,8 +412,8 @@ function Stat({ label, value }: { label: string; value: string }) {
   const p = usePalette();
   return (
     <View style={{ flex: 1 }}>
-      <Text style={[type.micro, { color: p.faint, fontFamily: font.medium }]}>{label}</Text>
-      <Text style={[type.head, { color: p.text, marginTop: 3, ...numeric }]}>{value}</Text>
+      <Label tone={p.faint}>{label}</Label>
+      <Text style={[type.head, { color: p.text, marginTop: space(1), ...numeric }]}>{value}</Text>
     </View>
   );
 }
@@ -421,7 +421,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 function Row({ label, value }: { label: string; value: string }) {
   const p = usePalette();
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5 }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}>
       <Text style={[type.body, { color: p.dim }]}>{label}</Text>
       <Text style={[type.body, { color: p.text, ...numeric }]}>{value}</Text>
     </View>

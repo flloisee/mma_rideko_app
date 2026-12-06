@@ -41,10 +41,19 @@ export function useChrome() {
   };
 }
 
-export function Label({ children, tone }: { children: ReactNode; tone?: string }) {
+/** The one small-caps label: every section, field and meta label uses it. */
+export function Label({
+  children,
+  tone,
+  style,
+}: {
+  children: ReactNode;
+  tone?: string;
+  style?: StyleProp<TextStyle>;
+}) {
   const p = usePalette();
   return (
-    <Text style={[type.micro, { color: tone ?? p.dim, fontFamily: font.medium }]}>
+    <Text style={[type.micro, { color: tone ?? p.dim, fontFamily: font.medium }, style]}>
       {String(children).toUpperCase()}
     </Text>
   );
@@ -80,6 +89,7 @@ export function Button({
       disabled={disabled || loading}
       style={({ pressed }) => [
         styles.button,
+        variant === 'primary' ? null : styles.buttonSecondary,
         {
           backgroundColor: bg,
           borderColor: variant === 'ghost' ? p.line : 'transparent',
@@ -153,12 +163,17 @@ export function Divider({ style }: { style?: StyleProp<ViewStyle> }) {
 
 export function Pill({ children, tone }: { children: ReactNode; tone?: 'lime' | 'red' | 'plain' }) {
   const p = usePalette();
+  const plain = !tone || tone === 'plain';
   const bg = tone === 'lime' ? p.limeSoft : tone === 'red' ? p.redSoft : p.raised;
   const fg = tone === 'lime' ? p.lime : tone === 'red' ? p.red : p.dim;
   return (
     <View
       style={{
         backgroundColor: bg,
+        // `raised` sits almost on `ink` in the day palette; the hairline keeps
+        // the pill readable there without touching the surfaces.
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: plain ? p.line : 'transparent',
         paddingHorizontal: 10,
         paddingVertical: 5,
         borderRadius: radius.pill,
@@ -168,25 +183,6 @@ export function Pill({ children, tone }: { children: ReactNode; tone?: 'lime' | 
     </View>
   );
 }
-
-export function PulsingDot({ color, size = 8 }: { color: string; size?: number }) {
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        backgroundColor: color,
-        opacity: 0.9,
-      }}
-    />
-  );
-}
-
-export const text = (extra?: TextStyle): StyleProp<TextStyle> => [
-  { color: '#fff' },
-  extra,
-];
 
 export { motion, radius, space, font, type };
 export const styles = StyleSheet.create({
@@ -200,5 +196,6 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingHorizontal: space(5),
   },
+  buttonSecondary: { height: 48 },
   row: { flexDirection: 'row', alignItems: 'center' },
 });

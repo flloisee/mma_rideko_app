@@ -1,41 +1,102 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# RideKo
 
-## Expo has changed — do not trust your training data
+Expo SDK 58 + TypeScript app built as a **film prop**: it must look real on
+camera while running with no internet. No backend, accounts, payments or
+analytics. The only runtime network is a plain `ws://` relay on the shoot's LAN
+between a rider and driver phone. Treat offline operation as a product
+requirement, not a TODO.
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+`README.md` is the source for prop behaviour, crew panel, scripted defaults and
+the shoot checklist — read it before changing flows.
 
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+## Expo is newer than your training data
+
+Expo ships breaking changes every SDK release. Before writing code against an
+Expo, EAS or React Native API:
+
+1. Check the installed major version in `package.json` (currently `expo@58`).
+2. Fetch the matching docs: `https://docs.expo.dev/versions/v58.0.0/`
+3. For anything else start at `https://docs.expo.dev/llms.txt` and follow links;
+   never answer from memory.
 
 ## Commands
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+Node + **npm** (there is `package-lock.json`, no bun lockfile). Install new
+packages with `npx expo install <pkg>` so versions match the SDK.
 
 ```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+npm install
+npm start                 # Metro; then open in Expo Go / a dev build
+npm run ios               # also: android, web
+npm run lint              # expo lint
+npm run typecheck         # tsc --noEmit (strict)
+npm run server            # LAN relay on :8787 for two-phone takes
+npm run region:fetch      # Overpass extract -> assets/region/osm.json (slow)
+npm run region:build      # -> src/data/generated/*.json
+node scripts/check-region.mjs
+node scripts/preview-map.mjs night   # writes /tmp/rideko-map-night.html
 ```
 
-Run lint and typecheck before declaring any task done.
+There is **no test suite**. `npm run lint` and `npm run typecheck` are the
+verification gate (both currently pass); run both before declaring work done.
+After touching region data, run `node scripts/check-region.mjs` and eyeball the
+map with `preview-map.mjs` — it asserts the screenplay landmarks still route.
 
-## Navigation & Routing
+Builds/submits go through EAS (`npx eas-cli build --profile preview --platform ios|android`,
+profiles in `eas.json`). No local Xcode/Android Studio needed.
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+## Non-obvious constraints
 
-## Building with EAS
+- Do not add runtime `fetch`, telemetry, remote assets or a maps/tiles SDK. Map
+  geometry, search, routing and voice are bundled and on-device.
+- Root layout intentionally calls `useKeepAwake()` and
+  `setAudioModeAsync({ playsInSilentMode: true })`; do not drop them in a
+  refactor (phone stays lit, cues survive the ringer switch).
+- `ios/` and `android/` are Continuous Native Generation output and gitignored.
+  Configure `app.json` / config plugins; never create or edit native dirs.
+- This checkout is on an external volume that writes macOS AppleDouble `._*`
+  files. The `config.resolver.blockList` in `metro.config.js` and the `**/._*`
+  eslint ignore are load-bearing — Expo Router would try to parse those binary
+  sidecars as routes.
+- Persisted session uses zustand persist key `rideko.session.v1` in
+  `src/store/useApp.ts`; only the `partialize`d fields survive reloads. Bump the
+  key if that shape changes.
 
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
+## Map
 
-## Rules
+- The map is one `<canvas>` inside a WebView. The page source is the
+  `String.raw` template in `src/map/html.ts`; native `MapBridge.tsx` injects
+  `window.__rk(<json>)` while `MapBridge.web.tsx` posts the same commands into
+  an iframe. Editing map behaviour means touching the HTML string and both
+  bridge files.
+- `scripts/preview-map.mjs` slices the HTML out of `src/map/html.ts` between the
+  opening `String.raw` backtick and the final backtick-semicolon. Keep that
+  delimiter shape or the preview harness breaks.
+- Region bounds `14.58,120.98 → 14.78,121.11` are duplicated in
+  `src/map/html.ts`, `src/lib/useDevicePlace.ts` and `scripts/fetch-osm.mjs`;
+  default pickup/dropoff/driver places live in `src/store/useApp.ts`. Moving the
+  shoot means updating all of them.
 
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+## Generated region data
+
+- `src/data/generated/*.json` are committed, but each file is a JSON **string
+  containing JSON** (double-encoded) so Hermes compiles a string literal instead
+  of a multi-megabyte object literal. They are consumed with `require()` and
+  parsed in `src/data/region.ts` / `src/nav/graph.ts`. Do not pretty-print,
+  re-encode or convert them to normal JSON imports.
+- Only regenerate via `npm run region:fetch` then `npm run region:build`.
+  `assets/region/` (~22 MB) is gitignored and the Overpass fetch is deliberately
+  slow/rate-limited. Never hand-edit generated files; eslint ignores them.
+
+## Layout
+
+- `src/app/` is Expo Router routes only (`index`, `driver`, `rider`, `crew`);
+  every additional file there becomes a screen. Keep other code outside.
+- `src/map/` WebView canvas + markers, `src/nav/` offline A\* / graph / geo,
+  `src/sim/` ride animation, `src/net/lan.ts` relay client, `src/store/`
+  persisted state, `src/theme/` palette tokens, `scripts/` dependency-free Node
+  ESM.
+- Two-phone flow: `npm run server` on the laptop; the app derives the laptop IP
+  from Metro's `hostUri` and Crew → LAN LINK overrides it. iOS needs Local
+  Network permission. The relay has no auth and holds one booking in memory —
+  never expose it beyond the shoot LAN.

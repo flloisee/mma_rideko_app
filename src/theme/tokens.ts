@@ -38,7 +38,9 @@ export const night: Palette = {
   line: '#232B30',
   text: '#EEF2F1',
   dim: '#8A979D',
-  faint: '#586369',
+  // Kept at 4.5:1 on both ink and surface: hints and crew field labels are
+  // small text a person has to read, unlike the credit line.
+  faint: '#737F86',
   lime: '#C9F24D',
   limeInk: '#0A0F03',
   limeSoft: 'rgba(201,242,77,0.12)',
@@ -60,8 +62,8 @@ export const day: Palette = {
   raised: '#F0EDE6',
   line: '#DCD7CC',
   text: '#14181A',
-  dim: '#5F6A6E',
-  faint: '#8C9699',
+  dim: '#4E595C',
+  faint: '#65706F',
   lime: '#4E7A00',
   limeInk: '#F6FFE6',
   limeSoft: 'rgba(78,122,0,0.10)',
@@ -96,6 +98,7 @@ export const font = {
 
 export const type = {
   hero: { fontSize: 44, lineHeight: 46, letterSpacing: -1.4, fontWeight: '700' },
+  display: { fontSize: 34, lineHeight: 38, letterSpacing: -0.8, fontWeight: '700' },
   title: { fontSize: 28, lineHeight: 32, letterSpacing: -0.6, fontWeight: '700' },
   head: { fontSize: 20, lineHeight: 25, letterSpacing: -0.3, fontWeight: '600' },
   body: { fontSize: 16, lineHeight: 22, letterSpacing: -0.1, fontWeight: '400' },
