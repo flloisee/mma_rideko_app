@@ -41,11 +41,26 @@ function nearest(la, lo) {
 }
 
 const LANDMARKS = {
+  // Original screenplay landmarks (Quezon City)
   'Katipunan Coffee Shop': [14.6396, 121.0736],
   'Novaliches Bayan': [14.7286, 121.033],
   'Commonwealth Avenue': [14.6773, 121.0781],
   'Batasan Hills': [14.6847, 121.0975],
   Fairview: [14.7355, 121.0595],
+  // Metro Manila (NCR)
+  'Manila (Rizal Park)': [14.5826, 120.9787],
+  'Makati CBD (Ayala)': [14.5547, 121.0244],
+  'BGC Taguig': [14.5508, 121.0503],
+  'NAIA Terminal 3': [14.5194, 121.0155],
+  'Alabang Muntinlupa': [14.4195, 121.0419],
+  // Greater Manila surrounding provinces (Rizal, Cavite, Laguna, Bulacan)
+  'Antipolo (Rizal)': [14.5863, 121.1756],
+  'Bacoor (Cavite)': [14.4589, 120.9585],
+  'Dasmarinas (Cavite)': [14.3294, 120.9367],
+  'Santa Rosa (Laguna)': [14.3122, 121.1114],
+  'Calamba (Laguna)': [14.2117, 121.1653],
+  'SJDM (Bulacan)': [14.8139, 121.0453],
+  'Malolos (Bulacan)': [14.8433, 120.8114],
 };
 
 // Undirected BFS: every directed edge has a reverse twin, so this mirrors
@@ -82,11 +97,23 @@ const from = 'Katipunan Coffee Shop';
 const { seen, count, maxHop } = reachable(ids[from]);
 console.log(`nodes ${N}, reachable from ${from}: ${count} (${((count / N) * 100).toFixed(1)}%), max hops ${maxHop}`);
 
-for (const [name] of Object.entries(LANDMARKS)) {
+function haversineCoords(la1, lo1, la2, lo2) {
+  const dLat = R(la2 - la1);
+  const dLon = R(lo2 - lo1);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(R(la1)) * Math.cos(R(la2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371008.8 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+for (const [name, [la, lo]] of Object.entries(LANDMARKS)) {
   const id = ids[name];
-  const ok = seen[id] === 1;
+  const snapM = Math.round(haversineCoords(la, lo, lat(id), lon(id)));
+  const ok = seen[id] === 1 && snapM <= 1500;
   const km = (distance(ids[from], id) / 1000).toFixed(1);
-  console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name.padEnd(24)} straight ${km} km`);
+  console.log(
+    `  ${ok ? 'ok  ' : 'FAIL'} ${name.padEnd(24)} straight ${km.padStart(5)} km  (snap ${snapM} m)`,
+  );
   if (!ok) failed = true;
 }
 

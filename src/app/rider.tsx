@@ -1,10 +1,19 @@
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import Feather from '@expo/vector-icons/Feather';
 import { useEffect, useMemo, useState, type ComponentProps } from 'react';
-import { Animated, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Keyboard,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Attribution, Avatar, PinRow, Rating, TurnBanner, Wordmark } from '../components/ride';
-import { Button, Divider, Label, Pill, Screen, Sheet } from '../components/ui';
+import { Button, Divider, Label, Pill, PressableScale, Screen, Sheet } from '../components/ui';
 import { MapPicker } from '../components/MapPicker';
 import { searchPlaces } from '../data/region';
 import { playCue, successFeedback, tapFeedback, speak } from '../lib/feedback';
@@ -22,6 +31,8 @@ export default function RiderScreen() {
   const p = usePalette();
   const night = useApp((s) => s.palette) !== 'day';
   const insets = useSafeAreaInsets();
+  const { height: screenH } = useWindowDimensions();
+  const [sheetH, setSheetH] = useState(0);
 
   const phase = useApp((s) => s.riderPhase);
   const setPhase = useApp((s) => s.setRiderPhase);
@@ -103,18 +114,32 @@ export default function RiderScreen() {
     return [];
   }, [phase, booking, here]);
 
+  const visibleAnchorY = useMemo(() => {
+    if (!sheetH || !screenH) return 0.4;
+    const topChrome = insets.top + 52;
+    const mid = (topChrome + (screenH - sheetH)) / 2;
+    return Math.max(0.25, Math.min(0.55, mid / screenH));
+  }, [insets.top, screenH, sheetH]);
+
   const camera = useMemo(() => {
     if (navPos) {
       return { lat: navPos.lat, lon: navPos.lon, zoom: 16.2, bearing: navPos.bearing, pitch: 40 };
     }
     if (phase === 'home' || phase === 'search' || phase === 'options' || phase === 'matching') {
-      return { lat: here.lat, lon: here.lon, zoom: 14.6, bearing: 0, pitch: 0 };
+      return { lat: here.lat, lon: here.lon, zoom: 14.6, bearing: 0, pitch: 0, anchorY: visibleAnchorY };
     }
     if (phase === 'receipt' || phase === 'rate') {
-      return { lat: booking.dropoff.lat, lon: booking.dropoff.lon, zoom: 14.5, bearing: 0, pitch: 0 };
+      return {
+        lat: booking.dropoff.lat,
+        lon: booking.dropoff.lon,
+        zoom: 14.5,
+        bearing: 0,
+        pitch: 0,
+        anchorY: visibleAnchorY,
+      };
     }
-    return { lat: here.lat, lon: here.lon, zoom: 14.6, bearing: 0, pitch: 0 };
-  }, [navPos, phase, booking, here]);
+    return { lat: here.lat, lon: here.lon, zoom: 14.6, bearing: 0, pitch: 0, anchorY: visibleAnchorY };
+  }, [navPos, phase, booking, here, visibleAnchorY]);
 
   const route = useMemo(() => {
     if (phase === 'arriving') return routeLine(approach.route);
@@ -124,6 +149,10 @@ export default function RiderScreen() {
   }, [phase, approach.route, trip.route]);
 
   const car = navPos ? { lat: navPos.lat, lon: navPos.lon, bearing: navPos.bearing } : null;
+  const userLocation =
+    phase === 'home' || phase === 'matching' || phase === 'arriving'
+      ? { lat: here.lat, lon: here.lon }
+      : null;
   const km = trip.route?.km ?? booking.km;
   const minutes = trip.route?.minutes ?? booking.etaMin;
 
@@ -160,21 +189,21 @@ export default function RiderScreen() {
                 marginTop: space(4),
               }}
             >
-              <MaterialIcons name="search" size={20} color={p.dim} />
+              <Feather name="search" size={18} color={p.dim} />
               <TextInput
                 value={query}
                 onChangeText={setQuery}
                 placeholder="Search a place or street"
                 placeholderTextColor={p.faint}
                 autoFocus
-                style={[t.body, { color: p.text, flex: 1, height: 48, marginLeft: space(2) }]}
+                style={[t.body, { color: p.text, flex: 1, height: space(12), marginLeft: space(2) }]}
               />
             </View>
             <Button
               title="Pick on map"
               variant="quiet"
               style={{ marginTop: space(3) }}
-              icon={<MaterialIcons name="map" size={20} color={p.text} />}
+              icon={<Feather name="map" size={18} color={p.text} />}
               onPress={() => {
                 tapFeedback();
                 Keyboard.dismiss();
@@ -206,7 +235,7 @@ export default function RiderScreen() {
                 title="RideKo Bike"
                 note={`${formatEta(minutes)} • ${formatKm(km * 1000)}`}
                 fare={booking.fare}
-                icon="two-wheeler"
+                icon="navigation"
                 active={option === 'bike'}
                 onPress={() => {
                   tapFeedback();
@@ -217,7 +246,7 @@ export default function RiderScreen() {
                 title="RideKo Car"
                 note={`${formatEta(minutes + 4)} • ${formatKm(km * 1000)}`}
                 fare={Math.round(booking.fare * 1.35)}
-                icon="directions-car"
+                icon="truck"
                 active={option === 'car'}
                 onPress={() => {
                   tapFeedback();
@@ -273,31 +302,35 @@ export default function RiderScreen() {
         route={route}
         routeProgress={navPos?.progress ?? 1}
         pins={pins}
+        userLocation={userLocation}
         car={car}
       />
 
-      <View style={{ position: 'absolute', top: insets.top + 10, left: space(5), right: space(5) }}>
+      <View style={{ position: 'absolute', top: insets.top + space(3), left: space(5), right: space(5) }}>
         {phase === 'inTrip' ? (
           <TurnBanner step={nextStep} distance={nextStep && navPos ? Math.max(0, nextStep.at - navPos.metres) : 0} />
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Wordmark />
-            <Pill>RIDER</Pill>
+            <Pill>Rider</Pill>
           </View>
         )}
       </View>
 
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
+      <View
+        onLayout={(e) => setSheetH(e.nativeEvent.layout.height)}
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}
+      >
         {phase === 'home' ? (
-          <Sheet style={{ paddingBottom: insets.bottom + space(4) }}>
-            <Label>GOING TO</Label>
-            <Text style={[t.head, { color: p.text, marginTop: 4 }]} numberOfLines={1}>
+          <Sheet key="home" style={{ paddingBottom: insets.bottom + space(4) }}>
+            <Label>Going to</Label>
+            <Text style={[t.head, { color: p.text, marginTop: space(1) }]} numberOfLines={1}>
               {booking.dropoff.name}
             </Text>
             <Button
               title="Where to?"
               style={{ marginTop: space(4) }}
-              icon={<MaterialIcons name="search" size={20} color={p.limeInk} />}
+              icon={<Feather name="search" size={18} color={p.limeInk} />}
               onPress={() => {
                 tapFeedback();
                 setPhase('search');
@@ -311,16 +344,18 @@ export default function RiderScreen() {
         ) : null}
 
         {phase === 'matching' ? (
-          <Sheet style={{ paddingBottom: insets.bottom + space(4) }}>
-            <Text style={[t.title, { color: p.text }]}>Finding you a driver</Text>
-            <Text style={[t.body, { color: p.dim, marginTop: space(3) }]}>
+          <Sheet key="matching" style={{ paddingBottom: insets.bottom + space(4) }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={[t.title, { color: p.text }]}>Finding you a driver</Text>
+              <Pill tone="lime" dot>Searching</Pill>
+            </View>
+            <Text style={[t.body, { color: p.dim, marginTop: space(2) }]}>
               Matching you with the nearest RideKo rider.
             </Text>
-            <MatchingDots />
             <Button
               title="Cancel"
               variant="ghost"
-              style={{ marginTop: space(4) }}
+              style={{ marginTop: space(5) }}
               onPress={() => {
                 tapFeedback();
                 setDriverHere(null);
@@ -332,11 +367,11 @@ export default function RiderScreen() {
         ) : null}
 
         {phase === 'arriving' ? (
-          <Sheet style={{ paddingBottom: insets.bottom + space(4) }}>
+          <Sheet key="arriving" style={{ paddingBottom: insets.bottom + space(4) }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <View>
-                <Label tone={p.lime}>DRIVER ON THE WAY</Label>
-                <Text style={[t.title, { color: p.text, marginTop: 4, ...numeric }]}>
+                <Label tone={p.lime}>Driver on the way</Label>
+                <Text style={[t.title, { color: p.text, marginTop: space(1), ...numeric }]}>
                   {formatEta(
                     approachSim
                       ? approachSim.remaining / 8.3 / 60
@@ -354,7 +389,7 @@ export default function RiderScreen() {
               <Avatar name={driver.name} />
               <View style={{ flex: 1, marginLeft: space(3) }}>
                 <Text style={[t.body, { color: p.text, fontWeight: '600' }]}>{driver.name}</Text>
-                <Text style={[t.label, { color: p.dim, marginTop: 1 }]}>
+                <Text style={[t.label, { color: p.dim, marginTop: 2 }]}>
                   {driver.vehicle} • {driver.plate}
                 </Text>
               </View>
@@ -373,11 +408,11 @@ export default function RiderScreen() {
         ) : null}
 
         {phase === 'inTrip' ? (
-          <Sheet style={{ paddingBottom: insets.bottom + space(4) }}>
+          <Sheet key="inTrip" style={{ paddingBottom: insets.bottom + space(4) }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <View style={{ flex: 1 }}>
-                <Label>HEADING TO</Label>
-                <Text style={[t.head, { color: p.text, marginTop: 4 }]} numberOfLines={1}>
+                <Label>Heading to</Label>
+                <Text style={[t.head, { color: p.text, marginTop: space(1) }]} numberOfLines={1}>
                   {booking.dropoff.name}
                 </Text>
               </View>
@@ -404,8 +439,8 @@ export default function RiderScreen() {
         ) : null}
 
         {phase === 'receipt' ? (
-          <Sheet style={{ paddingBottom: insets.bottom + space(4) }}>
-            <Label tone={p.lime}>TRIP COMPLETE</Label>
+          <Sheet key="receipt" style={{ paddingBottom: insets.bottom + space(4) }}>
+            <Label tone={p.lime}>Trip complete</Label>
             <Text style={[t.hero, { color: p.text, marginTop: space(2), ...numeric }]}>
               {formatPeso(booking.tripFare)}
             </Text>
@@ -425,7 +460,7 @@ export default function RiderScreen() {
         ) : null}
 
         {phase === 'rate' ? (
-          <Sheet style={{ paddingBottom: insets.bottom + space(4) }}>
+          <Sheet key="rate" style={{ paddingBottom: insets.bottom + space(4) }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Avatar name={driver.name} />
               <View style={{ marginLeft: space(3) }}>
@@ -438,22 +473,23 @@ export default function RiderScreen() {
             </Text>
             <View style={{ flexDirection: 'row', gap: space(2), marginTop: space(2) }}>
               {[0, 1, 2, 3, 4].map((i) => (
-                <Pressable
+                <PressableScale
                   key={i}
                   accessibilityRole="button"
                   accessibilityLabel={`${i + 1} stars`}
+                  scaleTo={0.9}
                   onPress={() => {
                     tapFeedback();
                     setRating(i + 1);
                   }}
-                  style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+                  style={{ width: space(11), height: space(11), alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <MaterialIcons
-                    name={i < rating ? 'star' : 'star-border'}
-                    size={32}
+                  <Feather
+                    name="star"
+                    size={26}
                     color={i < rating ? p.lime : p.faint}
                   />
-                </Pressable>
+                </PressableScale>
               ))}
             </View>
             <Button
@@ -488,12 +524,12 @@ function PlaceRow({ place, onPress }: { place: Place; onPress: () => void }) {
         alignItems: 'center',
       })}
     >
-      <MaterialIcons name="place" size={18} color={p.faint} />
+      <Feather name="map-pin" size={18} color={p.faint} />
       <View style={{ marginLeft: space(3), flex: 1 }}>
         <Text style={[t.body, { color: p.text }]} numberOfLines={1}>
           {place.name}
         </Text>
-        <Text style={[t.label, { color: p.faint, marginTop: 1 }]} numberOfLines={1}>
+        <Text style={[t.label, { color: p.faint, marginTop: 2 }]} numberOfLines={1}>
           {place.area}
         </Text>
       </View>
@@ -512,16 +548,17 @@ function OptionRow({
   title: string;
   note: string;
   fare: number;
-  icon: ComponentProps<typeof MaterialIcons>['name'];
+  icon: ComponentProps<typeof Feather>['name'];
   active: boolean;
   onPress: () => void;
 }) {
   const p = usePalette();
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
-      style={({ pressed }) => ({
-        borderRadius: radius.md,
+      scaleTo={0.985}
+      style={{
+        borderRadius: radius.lg,
         borderWidth: active ? 1 : StyleSheet.hairlineWidth,
         borderColor: active ? p.lime : p.line,
         backgroundColor: active ? p.limeSoft : p.surface,
@@ -529,21 +566,20 @@ function OptionRow({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        opacity: pressed ? 0.75 : 1,
-      })}
+      }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
         <View
           style={{
-            width: 40,
-            height: 40,
-            borderRadius: radius.md,
+            width: space(10),
+            height: space(10),
+            borderRadius: radius.sm,
             backgroundColor: active ? p.surface : p.raised,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <MaterialIcons name={icon} size={20} color={p.lime} />
+          <Feather name={icon} size={18} color={p.lime} />
         </View>
         <View style={{ marginLeft: space(3), flex: 1 }}>
           <Text style={[t.body, { color: p.text, fontWeight: '600' }]}>{title}</Text>
@@ -551,50 +587,16 @@ function OptionRow({
         </View>
       </View>
       <Text style={[t.head, { color: p.text, ...numeric }]}>{formatPeso(fare)}</Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 
 function Line({ label, value }: { label: string; value: string }) {
   const p = usePalette();
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space(2) }}>
       <Text style={[t.body, { color: p.dim }]}>{label}</Text>
       <Text style={[t.body, { color: p.text, ...numeric }]}>{value}</Text>
-    </View>
-  );
-}
-
-function MatchingDots() {
-  const p = usePalette();
-  const values = useMemo(() => [0, 1, 2].map(() => new Animated.Value(0.25)), []);
-
-  useEffect(() => {
-    // Each dot loops on its own offset start so the three read as one travelling pulse.
-    const stops = values.map((v, i) => {
-      const loop = Animated.loop(
-        Animated.sequence([
-          Animated.timing(v, { toValue: 1, duration: 420, useNativeDriver: true }),
-          Animated.timing(v, { toValue: 0.25, duration: 420, useNativeDriver: true }),
-        ]),
-      );
-      const id = setTimeout(() => loop.start(), i * 140);
-      return () => {
-        clearTimeout(id);
-        loop.stop();
-      };
-    });
-    return () => stops.forEach((stop) => stop());
-  }, [values]);
-
-  return (
-    <View style={{ flexDirection: 'row', gap: space(2), marginTop: space(5) }}>
-      {values.map((v, i) => (
-        <Animated.View
-          key={i}
-          style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: p.lime, opacity: v }}
-        />
-      ))}
     </View>
   );
 }

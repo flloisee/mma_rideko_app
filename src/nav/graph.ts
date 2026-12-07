@@ -91,7 +91,10 @@ function nodeIndex(g: Graph) {
   return index;
 }
 
-/** Nearest routable node, searched ring by ring so a mid-block pin still snaps. */
+/**
+ * Nearest routable node, searched ring by ring so a mid-block pin or an outer
+ * province fix (where only arterials/unclassified roads are baked) still snaps.
+ */
 export function nearestNode(lat: number, lon: number): number {
   const g = loadGraph();
   const idx = nodeIndex(g);
@@ -99,7 +102,8 @@ export function nearestNode(lat: number, lon: number): number {
   const cy = Math.floor(lat / idx.size);
   let best = -1;
   let bestD = Infinity;
-  for (let r = 0; r <= 4; r++) {
+  let foundAt = -1;
+  for (let r = 0; r <= 18; r++) {
     for (let ix = cx - r; ix <= cx + r; ix++) {
       for (let iy = cy - r; iy <= cy + r; iy++) {
         if (r > 0 && Math.abs(ix - cx) !== r && Math.abs(iy - cy) !== r) continue;
@@ -114,7 +118,10 @@ export function nearestNode(lat: number, lon: number): number {
         }
       }
     }
-    if (best >= 0 && r >= 1) break;
+    if (best >= 0) {
+      if (foundAt < 0) foundAt = r;
+      else break;
+    }
   }
   return best;
 }

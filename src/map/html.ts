@@ -24,11 +24,14 @@ export type MapCommand =
       zoom: number;
       bearing?: number;
       pitch?: number;
+      anchorY?: number;
       snap?: boolean;
     }
   | { t: 'route'; line: number[] | null; progress?: number }
   | { t: 'prog'; p: number }
   | { t: 'pins'; pins: { lat: number; lon: number; kind: string }[] }
+  | { t: 'user'; lat: number; lon: number }
+  | { t: 'user'; lat: null }
   | { t: 'car'; lat: number; lon: number; bearing: number }
   | { t: 'car'; lat: null }
   | { t: 'style'; night: boolean }
@@ -60,14 +63,16 @@ export const MAP_HTML = String.raw`<!doctype html>
       casing: '#090D10', road: '#333C42',
       major: '#5A686F', majorCasing: '#111820',
       label: '#94A2A9', labelStrong: '#C8D4D9', route: '#C9F24D',
-      routeCasing: '#0C1206', pin: '#EEF2F1'
+      routeCasing: '#0C1206', pin: '#EEF2F1',
+      user: '#4A90FF', userHalo: 'rgba(74,144,255,0.22)', userHaloStroke: 'rgba(74,144,255,0.42)', userRing: '#FFFFFF'
     },
     day: {
       bg: '#F2EFE8', water: '#C9DEE7', green: '#E3EED9',
       casing: '#CAC2B2', road: '#FFFFFF',
       major: '#FFFFFF', majorCasing: '#B9AF9D',
       label: '#5C686E', labelStrong: '#1D262A', route: '#3B6B00',
-      routeCasing: '#FFFFFF', pin: '#14181A'
+      routeCasing: '#FFFFFF', pin: '#14181A',
+      user: '#1A73E8', userHalo: 'rgba(26,115,232,0.18)', userHaloStroke: 'rgba(26,115,232,0.35)', userRing: '#FFFFFF'
     }
   };
   var C = THEME.night;
@@ -75,8 +80,8 @@ export const MAP_HTML = String.raw`<!doctype html>
   var S = {
     roads: null, areas: null, labels: null,
     route: null, routeProg: 1,
-    pins: [], car: null,
-    cam: { lat: 14.68, lon: 121.05, zoom: 14, bearing: 0, pitch: 0 },
+    pins: [], user: null, car: null,
+    cam: { lat: 14.68, lon: 121.05, zoom: 14, bearing: 0, pitch: 0, anchorY: 0.64 },
     target: null
   };
   var raf = null;
@@ -101,8 +106,9 @@ export const MAP_HTML = String.raw`<!doctype html>
     return [ 180 / Math.PI * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n))), lon ];
   }
 
-  // The baked region. Panning stops at its edge.
-  var BOX = { minLat: 14.58, minLon: 120.98, maxLat: 14.78, maxLon: 121.11 };
+  // The baked Greater Manila region. Panning stops at its edge.
+  var BOX = { minLat: 14.18, minLon: 120.78, maxLat: 14.92, maxLon: 121.28 };
+  var GRID_CELL = 0.0001; // ~4 km in normalised mercator at 14.5 N
 
   function matrix(cam) {
     var zk = 256 * Math.pow(2, cam.zoom);
@@ -112,7 +118,7 @@ export const MAP_HTML = String.raw`<!doctype html>
     var a = zk * cosB, bb = -zk * sinB * cp;
     var c = zk * sinB, d = zk * cosB * cp;
     var o = norm(cam.lat, cam.lon);
-    var cx = W / 2, cy = H * 0.64;
+    var cx = W / 2, cy = H * (cam.anchorY == null ? 0.64 : cam.anchorY);
     var m = {
       a: a * DPR, b: bb * DPR, c: c * DPR, d: d * DPR,
       e: (cx - (a * o[0] + c * o[1])) * DPR,
@@ -132,12 +138,35 @@ export const MAP_HTML = String.raw`<!doctype html>
     return [ (m.a * nx + m.c * ny + m.e) / DPR, (m.b * nx + m.d * ny + m.f) / DPR ];
   }
 
+  function gridKey(gx, gy) {
+    return gx + ',' + gy;
+  }
+
+  function indexItems(items) {
+    var grid = {};
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var gx0 = Math.floor(it.x0 / GRID_CELL);
+      var gx1 = Math.floor(it.x1 / GRID_CELL);
+      var gy0 = Math.floor(it.y0 / GRID_CELL);
+      var gy1 = Math.floor(it.y1 / GRID_CELL);
+      for (var gx = gx0; gx <= gx1; gx++) {
+        for (var gy = gy0; gy <= gy1; gy++) {
+          var k = gridKey(gx, gy);
+          if (!grid[k]) grid[k] = [i];
+          else grid[k].push(i);
+        }
+      }
+    }
+    return grid;
+  }
+
   // --- data load ------------------------------------------------------------
   // Roads arrive as { n: name, c: class, p: [lon,lat,...] }. Convert once to
-  // normalised mercator and precompute bounds so per-frame culling is two
-  // comparisons.
+  // normalised mercator, precompute bounds and bucket into a spatial grid so
+  // per-frame culling stays fast across Greater Manila.
   function prepare(data) {
-    var roads = [], i, j, r, pts, p;
+    var roads = [], majorRoads = [], i, j, r, pts, p;
     var raw = data.roads || [];
     for (i = 0; i < raw.length; i++) {
       r = raw[i];
@@ -154,7 +183,9 @@ export const MAP_HTML = String.raw`<!doctype html>
         if (p[1] < y0) y0 = p[1];
         if (p[1] > y1) y1 = p[1];
       }
-      roads.push({ n: r.n, c: r.c, x: nx, y: ny, x0: x0, x1: x1, y0: y0, y1: y1 });
+      var item = { n: r.n, c: r.c, x: nx, y: ny, x0: x0, x1: x1, y0: y0, y1: y1 };
+      roads.push(item);
+      if (isMajor(r.c)) majorRoads.push(item);
     }
 
     var areas = [];
@@ -188,12 +219,18 @@ export const MAP_HTML = String.raw`<!doctype html>
     named.sort(function (a, b) { return rankOf(a.c) - rankOf(b.c); });
     var unique = [], seen = {};
     for (i = 0; i < named.length; i++) {
-      if (seen[named[i].n]) continue;
-      seen[named[i].n] = 1;
+      // Allow the same street name to reappear in distant parts of Greater Manila
+      var sk = named[i].n + '|' + Math.round(named[i].x * 2000) + ':' + Math.round(named[i].y * 2000);
+      if (seen[sk]) continue;
+      seen[sk] = 1;
       unique.push(named[i]);
     }
 
     S.roads = roads;
+    S.majorRoads = majorRoads;
+    S.roadGrid = indexItems(roads);
+    S.roadMark = new Uint32Array(roads.length);
+    S.roadStamp = 0;
     S.areas = areas;
     S.named = unique;
   }
@@ -214,7 +251,9 @@ export const MAP_HTML = String.raw`<!doctype html>
       p = norm(L.lat, L.lon);
       labels.push({ n: L.n, k: L.k, r: L.r || 0, x: p[0], y: p[1] });
     }
-    labels.sort(function (a, b) { return (b.k === 'place' ? 1 : 0) - (a.k === 'place' ? 1 : 0); });
+    labels.sort(function (a, b) {
+      return ((b.k === 'place' ? 1 : 0) - (a.k === 'place' ? 1 : 0)) || (b.r - a.r);
+    });
     S.labels = labels;
   }
 
@@ -237,11 +276,16 @@ export const MAP_HTML = String.raw`<!doctype html>
     return cls === 'motorway' || cls === 'trunk' || cls === 'primary' || cls === 'secondary';
   }
 
-  // 0 = everything, 1 = no service, 2 = arterials only
+  // 0 = everything, 1 = no local streets, 2 = arterials, 3 = highways/primary only
   function lodFor(zoom) {
     if (zoom >= 13.5) return 0;
     if (zoom >= 12.2) return 1;
-    return 2;
+    if (zoom >= 10.8) return 2;
+    return 3;
+  }
+
+  function isHighway(cls) {
+    return cls === 'motorway' || cls === 'trunk' || cls === 'primary';
   }
 
   function draw() {
@@ -251,10 +295,13 @@ export const MAP_HTML = String.raw`<!doctype html>
     ctx.fillStyle = C.bg;
     ctx.fillRect(0, 0, cv.width, cv.height);
 
-    var c0 = unproject(m, 0, 0), c1 = unproject(m, W, H);
-    var vx0 = Math.min(c0[0], c1[0]), vx1 = Math.max(c0[0], c1[0]);
-    var vy0 = Math.min(c0[1], c1[1]), vy1 = Math.max(c0[1], c1[1]);
-    var padX = (vx1 - vx0) * 0.2, padY = (vy1 - vy0) * 0.2;
+    var c0 = unproject(m, 0, 0), c1 = unproject(m, W, 0);
+    var c2 = unproject(m, 0, H), c3 = unproject(m, W, H);
+    var vx0 = Math.min(c0[0], c1[0], c2[0], c3[0]);
+    var vx1 = Math.max(c0[0], c1[0], c2[0], c3[0]);
+    var vy0 = Math.min(c0[1], c1[1], c2[1], c3[1]);
+    var vy1 = Math.max(c0[1], c1[1], c2[1], c3[1]);
+    var padX = (vx1 - vx0) * 0.15, padY = (vy1 - vy0) * 0.15;
     vx0 -= padX; vx1 += padX; vy0 -= padY; vy1 += padY;
 
     var lod = lodFor(zoom);
@@ -276,17 +323,44 @@ export const MAP_HTML = String.raw`<!doctype html>
 
     if (!S.roads) return;
 
+    var visible = [];
+    if (lod >= 2 && S.majorRoads) {
+      for (i = 0; i < S.majorRoads.length; i++) {
+        w = S.majorRoads[i];
+        if (w.x1 < vx0 || w.x0 > vx1 || w.y1 < vy0 || w.y0 > vy1) continue;
+        if (lod === 3 && !isHighway(w.c)) continue;
+        visible.push(w);
+      }
+    } else if (S.roadGrid) {
+      var stamp = ++S.roadStamp;
+      var mark = S.roadMark;
+      var gx0 = Math.floor(vx0 / GRID_CELL), gx1 = Math.floor(vx1 / GRID_CELL);
+      var gy0 = Math.floor(vy0 / GRID_CELL), gy1 = Math.floor(vy1 / GRID_CELL);
+      for (var gx = gx0; gx <= gx1; gx++) {
+        for (var gy = gy0; gy <= gy1; gy++) {
+          var bucket = S.roadGrid[gridKey(gx, gy)];
+          if (!bucket) continue;
+          for (var bi = 0; bi < bucket.length; bi++) {
+            var idx = bucket[bi];
+            if (mark[idx] === stamp) continue;
+            mark[idx] = stamp;
+            w = S.roads[idx];
+            if (w.x1 < vx0 || w.x0 > vx1 || w.y1 < vy0 || w.y0 > vy1) continue;
+            if (lod === 1 && (w.c === 'service' || w.c === 'residential' || w.c === 'living_street')) continue;
+            visible.push(w);
+          }
+        }
+      }
+    }
+
     ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
     // casings first, then surfaces, so junctions merge instead of stacking
     for (var pass = 0; pass < 2; pass++) {
-      for (i = 0; i < S.roads.length; i++) {
-        w = S.roads[i];
-        if (w.x1 < vx0 || w.x0 > vx1 || w.y1 < vy0 || w.y0 > vy1) continue;
-        if (lod === 2 && !isMajor(w.c)) continue;
-        if (lod === 1 && (w.c === 'service' || w.c === 'residential' || w.c === 'living_street')) continue;
+      for (i = 0; i < visible.length; i++) {
+        w = visible[i];
         var lw = widthFor(w.c, zoom) + (pass === 0 ? 1.3 : 0);
         ctx.strokeStyle = pass === 0
           ? (isMajor(w.c) ? C.majorCasing : C.casing)
@@ -343,6 +417,35 @@ export const MAP_HTML = String.raw`<!doctype html>
       ctx.lineWidth = 2;
       ctx.strokeStyle = C.bg;
       ctx.stroke();
+    }
+
+    if (S.user && S.user.lat != null) {
+      var un = norm(S.user.lat, S.user.lon);
+      var us = toScreen(m, un[0], un[1]);
+      if (us[0] >= -40 && us[0] <= W + 40 && us[1] >= -40 && us[1] <= H + 40) {
+        ctx.beginPath();
+        ctx.arc(us[0], us[1], 22, 0, Math.PI * 2);
+        ctx.fillStyle = C.userHalo;
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = C.userHaloStroke;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(us[0], us[1] + 1, 10.5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(us[0], us[1], 9.5, 0, Math.PI * 2);
+        ctx.fillStyle = C.userRing;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(us[0], us[1], 6.5, 0, Math.PI * 2);
+        ctx.fillStyle = C.user;
+        ctx.fill();
+      }
     }
 
     if (S.car && S.car.lat != null) {
@@ -403,15 +506,17 @@ export const MAP_HTML = String.raw`<!doctype html>
       return true;
     }
 
-    // 1. districts always win the collision fight
-    if (zoom >= 11.6) {
+    // 1. cities/towns and districts always win the collision fight
+    if (zoom >= 9.5) {
+      var minPlaceRank = zoom >= 11.6 ? 0 : 3;
       for (i = 0; i < S.labels.length; i++) {
         L = S.labels[i];
         if (L.k !== 'place') continue;
+        if (L.r < minPlaceRank) continue;
         sp = toScreen(m, L.x, L.y);
         if (sp[0] < -90 || sp[0] > W + 90 || sp[1] < -30 || sp[1] > H + 30) continue;
         if (counts.point >= 10) break;
-        if (draw(L.n, sp[0], sp[1], L.r >= 2 ? 13.5 : 12, '600', C.label, 0.8, 'center')) counts.point++;
+        if (draw(L.n, sp[0], sp[1], L.r >= 3 ? 14 : L.r >= 2 ? 13 : 12, '600', C.label, 0.8, 'center')) counts.point++;
       }
     }
 
@@ -452,7 +557,7 @@ export const MAP_HTML = String.raw`<!doctype html>
     var moving = false;
     if (S.target) {
       var c = S.cam, t = S.target;
-      var keys = ['lat', 'lon', 'zoom', 'bearing', 'pitch'];
+      var keys = ['lat', 'lon', 'zoom', 'bearing', 'pitch', 'anchorY'];
       moving = true;
       for (var i = 0; i < keys.length; i++) {
         var key = keys[i];
@@ -465,7 +570,7 @@ export const MAP_HTML = String.raw`<!doctype html>
         }
       }
       if (c.lat === t.lat && c.lon === t.lon && c.zoom === t.zoom &&
-          c.bearing === t.bearing && c.pitch === t.pitch) {
+          c.bearing === t.bearing && c.pitch === t.pitch && c.anchorY === t.anchorY) {
         S.target = null;
         moving = false;
       }
@@ -487,7 +592,7 @@ export const MAP_HTML = String.raw`<!doctype html>
   // --- pan and pinch ---------------------------------------------------------
   // The camera is dragged in projected space: the point under the fingers stays
   // under the fingers, and the same maths works at any bearing or pitch.
-  var MIN_ZOOM = 11, MAX_ZOOM = 18.5;
+  var MIN_ZOOM = 9.5, MAX_ZOOM = 18.5;
   var gesture = null;
   var lastTap = null, lastTapAt = 0;
 
@@ -527,6 +632,7 @@ export const MAP_HTML = String.raw`<!doctype html>
       z0: S.cam.zoom,
       bearing: S.cam.bearing,
       pitch: S.cam.pitch,
+      anchorY: S.cam.anchorY,
       center: norm(S.cam.lat, S.cam.lon),
       anchor: unproject(m, mid[0], mid[1]),
       moved: false
@@ -555,7 +661,7 @@ export const MAP_HTML = String.raw`<!doctype html>
       var c0 = unnorm(gesture.center[0], gesture.center[1]);
       var mz = matrix({
         lat: c0[0], lon: c0[1], zoom: z,
-        bearing: gesture.bearing, pitch: gesture.pitch
+        bearing: gesture.bearing, pitch: gesture.pitch, anchorY: gesture.anchorY
       });
       var p = unproject(mz, mid[0], mid[1]);
       var nc = [
@@ -601,7 +707,7 @@ export const MAP_HTML = String.raw`<!doctype html>
     var c = norm(S.cam.lat, S.cam.lon);
     var anchor = unproject(matrix(S.cam), sx, sy);
     var c0 = unnorm(c[0], c[1]);
-    var mz = matrix({ lat: c0[0], lon: c0[1], zoom: z, bearing: S.cam.bearing, pitch: S.cam.pitch });
+    var mz = matrix({ lat: c0[0], lon: c0[1], zoom: z, bearing: S.cam.bearing, pitch: S.cam.pitch, anchorY: S.cam.anchorY });
     var p = unproject(mz, sx, sy);
     var ll0 = unnorm(c[0] + anchor[0] - p[0], c[1] + anchor[1] - p[1]);
     var ll = clampCentre(ll0[0], ll0[1]);
@@ -654,15 +760,18 @@ export const MAP_HTML = String.raw`<!doctype html>
         prepareLabels(cmd.labels || []);
         draw();
       } else if (cmd.t === 'cam') {
+        var ay = cmd.anchorY == null ? 0.64 : cmd.anchorY;
         if (cmd.snap) {
           S.cam.lat = cmd.lat; S.cam.lon = cmd.lon; S.cam.zoom = cmd.zoom;
           S.cam.bearing = cmd.bearing || 0; S.cam.pitch = cmd.pitch || 0;
+          S.cam.anchorY = ay;
           S.target = null;
           draw();
         } else {
           S.target = {
             lat: cmd.lat, lon: cmd.lon, zoom: cmd.zoom,
-            bearing: cmd.bearing || 0, pitch: cmd.pitch || 0
+            bearing: cmd.bearing || 0, pitch: cmd.pitch || 0,
+            anchorY: ay
           };
           schedule();
         }
@@ -675,6 +784,9 @@ export const MAP_HTML = String.raw`<!doctype html>
         draw();
       } else if (cmd.t === 'pins') {
         S.pins = cmd.pins || [];
+        draw();
+      } else if (cmd.t === 'user') {
+        S.user = cmd.lat == null ? null : cmd;
         draw();
       } else if (cmd.t === 'car') {
         S.car = cmd.lat == null ? null : cmd;

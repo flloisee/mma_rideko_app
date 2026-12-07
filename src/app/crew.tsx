@@ -1,17 +1,23 @@
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import Feather from '@expo/vector-icons/Feather';
 import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MapPicker } from '../components/MapPicker';
-import { Button, Label, Screen } from '../components/ui';
+import { Button, Label, PressableScale, Screen } from '../components/ui';
 import { searchPlaces } from '../data/region';
 import type { DriverPhase, Place, Role } from '../lib/types';
 import { lan, lanUrl } from '../net/lan';
 import { useApp } from '../store/useApp';
-import { font, numeric, radius, space, type as t, usePalette } from '../theme';
+import { font, numeric, radius, space, spring, type as t, usePalette } from '../theme';
 
 const DRIVER_STATES: { key: DriverPhase; label: string }[] = [
   { key: 'waiting', label: 'Waiting' },
@@ -63,12 +69,12 @@ export default function CrewScreen() {
       <View style={{ paddingTop: insets.top + space(3), paddingHorizontal: space(5) }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View>
-            <Label tone={p.lime}>CREW</Label>
+            <Label tone={p.lime}>Crew</Label>
             <Text style={[t.title, { color: p.text }]}>Setup</Text>
           </View>
-          <Pressable onPress={() => router.back()} hitSlop={12}>
-            <MaterialIcons name="close" size={26} color={p.dim} />
-          </Pressable>
+          <PressableScale onPress={() => router.back()} hitSlop={12}>
+            <Feather name="x" size={22} color={p.dim} />
+          </PressableScale>
         </View>
       </View>
 
@@ -80,7 +86,7 @@ export default function CrewScreen() {
         }}
         keyboardShouldPersistTaps="handled"
       >
-        <Section title="THIS PHONE">
+        <Section title="This phone">
           <View style={{ flexDirection: 'row', gap: space(2) }}>
             <Choice label="Driver" active={app.role === 'driver'} onPress={() => chooseRole('driver')} />
             <Choice label="Rider" active={app.role === 'rider'} onPress={() => chooseRole('rider')} />
@@ -91,9 +97,9 @@ export default function CrewScreen() {
           </View>
         </Section>
 
-        <Section title="ROUTE">
+        <Section title="Route">
           <TapRow
-            label="PICKUP"
+            label="Pickup"
             value={app.booking.pickup.name}
             onPress={() => {
               setPickTarget('pickup');
@@ -101,7 +107,7 @@ export default function CrewScreen() {
             }}
           />
           <TapRow
-            label="DROP-OFF"
+            label="Drop-off"
             value={app.booking.dropoff.name}
             onPress={() => {
               setPickTarget('dropoff');
@@ -109,7 +115,7 @@ export default function CrewScreen() {
             }}
           />
           <TapRow
-            label="DRIVER START"
+            label="Driver start"
             value={app.driverStart.name}
             onPress={() => {
               setPickTarget('driverStart');
@@ -164,13 +170,13 @@ export default function CrewScreen() {
 
           <View style={{ flexDirection: 'row', gap: space(2), marginTop: space(3) }}>
             <Field
-              label="FARE"
+              label="Fare"
               value={String(app.booking.fare)}
               keyboardType="number-pad"
               onChange={(v) => app.patchBooking({ fare: Number(v.replace(/\D/g, '')) || 0 })}
             />
             <Field
-              label="TRIP FARE"
+              label="Trip fare"
               value={String(app.booking.tripFare)}
               keyboardType="number-pad"
               onChange={(v) => app.patchBooking({ tripFare: Number(v.replace(/\D/g, '')) || 0 })}
@@ -183,13 +189,13 @@ export default function CrewScreen() {
             />
           </View>
           <Field
-            label="PASSENGER"
+            label="Passenger"
             value={app.booking.passenger}
             onChange={(v) => app.patchBooking({ passenger: v })}
           />
         </Section>
 
-        <Section title="LOCATION">
+        <Section title="Location">
           <Toggle
             label="Use device GPS"
             hint="Off spoofs with the Crew pickup / driver start"
@@ -198,7 +204,7 @@ export default function CrewScreen() {
           />
         </Section>
 
-        <Section title="LAN LINK">
+        <Section title="LAN link">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(2) }}>
             <View
               style={{
@@ -217,7 +223,7 @@ export default function CrewScreen() {
             </Text>
           </View>
           <Field
-            label="SERVER"
+            label="Server"
             value={app.lanServer}
             onChange={app.setLanServer}
             placeholder="192.168.1.5:8787"
@@ -231,14 +237,14 @@ export default function CrewScreen() {
           </Text>
         </Section>
 
-        <Section title="DRIVER">
-          <Field label="NAME" value={app.driver.name} onChange={(v) => app.patchDriver({ name: v })} />
+        <Section title="Driver">
+          <Field label="Name" value={app.driver.name} onChange={(v) => app.patchDriver({ name: v })} />
           <Field
-            label="VEHICLE"
+            label="Vehicle"
             value={app.driver.vehicle}
             onChange={(v) => app.patchDriver({ vehicle: v })}
           />
-          <Field label="PLATE" value={app.driver.plate} onChange={(v) => app.patchDriver({ plate: v })} />
+          <Field label="Plate" value={app.driver.plate} onChange={(v) => app.patchDriver({ plate: v })} />
           <View style={{ flexDirection: 'row', gap: space(2), marginTop: space(3) }}>
             {[4.9, 4.7, 4.4].map((r) => (
               <Choice
@@ -251,7 +257,7 @@ export default function CrewScreen() {
           </View>
         </Section>
 
-        <Section title="JUMP TO STATE">
+        <Section title="Jump to state">
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
             {DRIVER_STATES.map((s) => (
               <Choice
@@ -270,7 +276,7 @@ export default function CrewScreen() {
           </View>
         </Section>
 
-        <Section title="TAKE">
+        <Section title="Take">
           <Toggle
             label="Freeze card"
             hint="The request card never expires while on"
@@ -291,7 +297,7 @@ export default function CrewScreen() {
           </View>
         </Section>
 
-        <Section title="CONTINUITY">
+        <Section title="Continuity">
           <View style={{ flexDirection: 'row', gap: space(2) }}>
             <Button
               title="Copy setup"
@@ -373,18 +379,18 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Choice({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   const p = usePalette();
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
-      style={({ pressed }) => ({
+      scaleTo={0.95}
+      style={{
         paddingHorizontal: space(4),
-        height: 44,
+        height: space(11),
         borderRadius: radius.pill,
         justifyContent: 'center',
         backgroundColor: active ? p.lime : p.surface,
         borderWidth: StyleSheet.hairlineWidth,
         borderColor: active ? p.lime : p.line,
-        opacity: pressed ? 0.7 : 1,
-      })}
+      }}
     >
       <Text
         style={[
@@ -394,7 +400,7 @@ function Choice({ label, active, onPress }: { label: string; active: boolean; on
       >
         {label}
       </Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -453,6 +459,18 @@ function Toggle({
   onChange: (v: boolean) => void;
 }) {
   const p = usePalette();
+  const reduced = useReducedMotion();
+  const x = useSharedValue(value ? 20 : 0);
+
+  useEffect(() => {
+    const target = value ? 20 : 0;
+    x.value = reduced ? target : withSpring(target, spring.snappy);
+  }, [reduced, value, x]);
+
+  const thumb = useAnimatedStyle(() => ({
+    transform: [{ translateX: x.value }],
+  }));
+
   return (
     <Pressable
       onPress={() => onChange(!value)}
@@ -463,21 +481,31 @@ function Toggle({
         paddingVertical: space(3),
       }}
     >
-      <View>
+      <View style={{ flex: 1, paddingRight: space(3) }}>
         <Text style={[t.body, { color: p.text }]}>{label}</Text>
         {hint ? <Text style={[t.label, { color: p.faint }]}>{hint}</Text> : null}
       </View>
       <View
         style={{
-          width: 48,
-          height: 28,
-          borderRadius: 14,
+          width: space(12),
+          height: space(7),
+          borderRadius: radius.pill,
           backgroundColor: value ? p.lime : p.line,
           padding: 3,
-          alignItems: value ? 'flex-end' : 'flex-start',
+          justifyContent: 'center',
         }}
       >
-        <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: value ? p.limeInk : p.faint }} />
+        <Animated.View
+          style={[
+            thumb,
+            {
+              width: 22,
+              height: 22,
+              borderRadius: radius.pill,
+              backgroundColor: value ? p.limeInk : p.faint,
+            },
+          ]}
+        />
       </View>
     </Pressable>
   );
@@ -486,23 +514,23 @@ function Toggle({
 function TapRow({ label, value, onPress }: { label: string; value: string; onPress: () => void }) {
   const p = usePalette();
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
-      style={({ pressed }) => ({
+      scaleTo={0.985}
+      style={{
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingVertical: space(3),
-        opacity: pressed ? 0.6 : 1,
-      })}
+      }}
     >
-      <View>
+      <View style={{ flex: 1, paddingRight: space(3) }}>
         <Label style={{ color: p.faint }}>{label}</Label>
         <Text style={[t.body, { color: p.text, marginTop: 2 }]} numberOfLines={1}>
           {value}
         </Text>
       </View>
-      <MaterialIcons name="chevron-right" size={20} color={p.faint} />
-    </Pressable>
+      <Feather name="chevron-right" size={18} color={p.faint} />
+    </PressableScale>
   );
 }

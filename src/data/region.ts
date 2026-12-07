@@ -17,6 +17,7 @@ interface OsmLabel {
   n: string;
   k: 'place' | 'poi';
   r: number;
+  a?: string;
   lat: number;
   lon: number;
 }
@@ -25,37 +26,47 @@ let catalogue: Place[] | null = null;
 
 /**
  * Prop places first so the names the screenplay prints always exist, then
- * OSM labels deduped by name — a district otherwise returns forty sari-sari
- * stores and buries "Novaliches Bayan".
+ * OSM labels deduped per area — a district otherwise returns forty sari-sari
+ * stores and buries "Novaliches Bayan", while places in different cities
+ * across Greater Manila still remain searchable.
  */
 function allPlaces(): Place[] {
   if (catalogue) return catalogue;
-  const seen = new Set<string>();
+  const seenNames = new Set<string>();
+  const seenAreaKeys = new Set<string>();
   const out: Place[] = [];
 
-  const take = (p: Place) => {
-    const key = p.name.toLowerCase();
-    if (!p.name || seen.has(key)) return;
-    seen.add(key);
+  for (const p of JSON.parse(placesText).props as Place[]) {
+    if (!p.name) continue;
+    const nk = p.name.toLowerCase();
+    if (seenNames.has(nk)) continue;
+    seenNames.add(nk);
+    seenAreaKeys.add(`${nk}|${p.area.toLowerCase()}`);
     out.push(p);
-  };
+  }
 
-  for (const p of JSON.parse(placesText).props as Place[]) take(p);
+  const rawOsm = (JSON.parse(labelsText) as OsmLabel[]).sort(
+    (a, b) => (b.k === 'place' ? 1 : 0) - (a.k === 'place' ? 1 : 0) || b.r - a.r,
+  );
 
-  const osm = (JSON.parse(labelsText) as OsmLabel[])
-    .map(
-      (l): Place => ({
-        id: `osm:${l.n}:${l.lat.toFixed(4)}`,
-        name: l.n,
-        area: 'Quezon City',
-        lat: l.lat,
-        lon: l.lon,
-        kind: l.k,
-      }),
-    )
-    .sort((a, b) => (b.kind === 'place' ? 1 : 0) - (a.kind === 'place' ? 1 : 0));
-
-  for (const p of osm) take(p);
+  for (const l of rawOsm) {
+    if (!l.n) continue;
+    const nk = l.n.toLowerCase();
+    // Never duplicate a scripted prop-place name.
+    if (seenNames.has(nk)) continue;
+    const area = l.a || 'Mega Manila';
+    const ak = `${nk}|${area.toLowerCase()}`;
+    if (seenAreaKeys.has(ak)) continue;
+    seenAreaKeys.add(ak);
+    out.push({
+      id: `osm:${l.n}:${l.lat.toFixed(4)},${l.lon.toFixed(4)}`,
+      name: l.n,
+      area,
+      lat: l.lat,
+      lon: l.lon,
+      kind: l.k,
+    });
+  }
 
   catalogue = out;
   return out;

@@ -1,6 +1,6 @@
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { useEffect, useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
+import { useEffect, useMemo, useState } from 'react';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Attribution, Avatar, PinRow, Rating, TurnBanner, Wordmark } from '../components/ride';
@@ -22,6 +22,8 @@ export default function DriverScreen() {
   const p = usePalette();
   const night = useApp((s) => s.palette) !== 'day';
   const insets = useSafeAreaInsets();
+  const { height: screenH } = useWindowDimensions();
+  const [sheetH, setSheetH] = useState(0);
 
   const phase = useApp((s) => s.driverPhase);
   const setPhase = useApp((s) => s.setDriverPhase);
@@ -85,6 +87,13 @@ export default function DriverScreen() {
     return [];
   }, [phase, booking]);
 
+  const visibleAnchorY = useMemo(() => {
+    if (!sheetH || !screenH) return 0.4;
+    const topChrome = insets.top + 52;
+    const mid = (topChrome + (screenH - sheetH)) / 2;
+    return Math.max(0.25, Math.min(0.55, mid / screenH));
+  }, [insets.top, screenH, sheetH]);
+
   const camera = useMemo(() => {
     if (navPos) {
       return {
@@ -100,18 +109,36 @@ export default function DriverScreen() {
         lat: (start.lat + booking.pickup.lat) / 2,
         lon: (start.lon + booking.pickup.lon) / 2,
       };
-      return { ...mid, zoom: 13.4, bearing: 0, pitch: 0 };
+      return { ...mid, zoom: 13.4, bearing: 0, pitch: 0, anchorY: visibleAnchorY };
     }
     if (phase === 'atPickup') {
-      return { lat: booking.pickup.lat, lon: booking.pickup.lon, zoom: 16.2, bearing: 0, pitch: 20 };
+      return {
+        lat: booking.pickup.lat,
+        lon: booking.pickup.lon,
+        zoom: 16.2,
+        bearing: 0,
+        pitch: 20,
+        anchorY: visibleAnchorY,
+      };
     }
     if (phase === 'complete') {
-      return { lat: booking.dropoff.lat, lon: booking.dropoff.lon, zoom: 15.6, bearing: 0, pitch: 0 };
+      return {
+        lat: booking.dropoff.lat,
+        lon: booking.dropoff.lon,
+        zoom: 15.6,
+        bearing: 0,
+        pitch: 0,
+        anchorY: visibleAnchorY,
+      };
     }
-    return { lat: start.lat, lon: start.lon, zoom: 15.1, bearing: 0, pitch: 0 };
-  }, [navPos, phase, booking, start]);
+    return { lat: start.lat, lon: start.lon, zoom: 15.1, bearing: 0, pitch: 0, anchorY: visibleAnchorY };
+  }, [navPos, phase, booking, start, visibleAnchorY]);
 
   const car = navPos ? { lat: navPos.lat, lon: navPos.lon, bearing: navPos.bearing } : null;
+  const userLocation =
+    !navPos && phase !== 'atPickup' && phase !== 'complete'
+      ? { lat: start.lat, lon: start.lon }
+      : null;
   const dead = phase === 'offline' || phase === 'expired';
   const navigating = phase === 'toPickup' || phase === 'inTrip';
 
@@ -138,6 +165,7 @@ export default function DriverScreen() {
         route={route}
         routeProgress={navPos?.progress ?? 1}
         pins={pins}
+        userLocation={userLocation}
         car={car}
         gray={dead}
       />
@@ -152,48 +180,51 @@ export default function DriverScreen() {
       ) : null}
 
       {/* top chrome */}
-      <View style={{ position: 'absolute', top: insets.top + 10, left: space(5), right: space(5) }}>
+      <View style={{ position: 'absolute', top: insets.top + space(3), left: space(5), right: space(5) }}>
         {navigating ? (
           <TurnBanner step={nextStep} distance={distanceToTurn} />
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Wordmark />
-            <Pill tone={dead ? 'plain' : 'lime'}>
-              {dead ? 'OFFLINE' : phase === 'waiting' || phase === 'request' ? 'ONLINE' : 'ON A TRIP'}
+            <Pill tone={dead ? 'plain' : 'lime'} dot={!dead}>
+              {dead ? 'Offline' : phase === 'waiting' || phase === 'request' ? 'Online' : 'On a trip'}
             </Pill>
           </View>
         )}
       </View>
 
       {/* bottom sheet */}
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
+      <View
+        onLayout={(e) => setSheetH(e.nativeEvent.layout.height)}
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}
+      >
         {phase === 'waiting' ? (
-          <Sheet style={{ paddingBottom: insets.bottom + space(4) }}>
+          <Sheet key="waiting" style={{ paddingBottom: insets.bottom + space(4) }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={[type.head, { color: p.text }]}>You&apos;re online</Text>
-              <Pill tone="lime">ACCEPTING BOOKINGS</Pill>
+              <Pill tone="lime" dot>Accepting bookings</Pill>
             </View>
-            <Text style={[type.title, { color: p.dim, marginTop: space(5), fontSize: 22 }]}>
-              Naghahanap ng booking...
+            <Text style={[type.title, { color: p.dim, marginTop: space(5), fontSize: 22, lineHeight: 28 }]}>
+              Naghahanap ng booking…
             </Text>
             <Text style={[type.label, { color: p.faint, marginTop: space(2) }]}>
               Requests appear here. Keep the app open.
             </Text>
             <Divider style={{ marginVertical: space(5) }} />
             <View style={{ flexDirection: 'row' }}>
-              <Stat label="TODAY" value={formatPeso(1240)} />
-              <Stat label="TRIPS" value="8" />
-              <Stat label="RATING" value={driver.rating.toFixed(1)} />
+              <Stat label="Today" value={formatPeso(1240)} />
+              <Stat label="Trips" value="8" />
+              <Stat label="Rating" value={driver.rating.toFixed(1)} />
             </View>
           </Sheet>
         ) : null}
 
         {phase === 'request' ? (
-          <Sheet floating style={{ paddingBottom: space(4) }}>
+          <Sheet key="request" floating style={{ paddingBottom: space(4) }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
               <View style={{ flex: 1 }}>
-                <Label tone={p.lime}>NEW REQUEST</Label>
-                <Text style={[type.body, { color: p.dim, marginTop: 4 }]}>
+                <Label tone={p.lime}>New request</Label>
+                <Text style={[type.body, { color: p.dim, marginTop: space(1) }]}>
                   {toPickup.route ? `${formatKm(toPickup.route.km * 1000)} away` : 'Finding route'}
                 </Text>
               </View>
@@ -213,7 +244,7 @@ export default function DriverScreen() {
             <Divider style={{ marginVertical: space(4) }} />
 
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: space(4) }}>
-              <Avatar name={booking.passenger} size={34} />
+              <Avatar name={booking.passenger} size={32} />
               <Text style={[type.body, { color: p.text, marginLeft: space(3), flex: 1 }]}>
                 {booking.passenger}
               </Text>
@@ -232,7 +263,7 @@ export default function DriverScreen() {
                 }}
               />
               <Button
-                title="ACCEPT"
+                title="Accept"
                 style={{ flex: 1.6 }}
                 onPress={() => {
                   successFeedback();
@@ -245,11 +276,11 @@ export default function DriverScreen() {
         ) : null}
 
         {phase === 'toPickup' ? (
-          <Sheet style={{ paddingBottom: insets.bottom + space(4) }}>
+          <Sheet key="toPickup" style={{ paddingBottom: insets.bottom + space(4) }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <View>
-                <Label>PICKING UP</Label>
-                <Text style={[type.head, { color: p.text, marginTop: 4 }]}>{booking.passenger}</Text>
+                <Label>Picking up</Label>
+                <Text style={[type.head, { color: p.text, marginTop: space(1) }]}>{booking.passenger}</Text>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={[type.title, { color: p.lime, ...numeric }]}>
@@ -277,8 +308,8 @@ export default function DriverScreen() {
         ) : null}
 
         {phase === 'atPickup' ? (
-          <Sheet style={{ paddingBottom: insets.bottom + space(4) }}>
-            <Label tone={p.lime}>AT PICKUP</Label>
+          <Sheet key="atPickup" style={{ paddingBottom: insets.bottom + space(4) }}>
+            <Label tone={p.lime}>At pickup</Label>
             <Text style={[type.head, { color: p.text, marginTop: space(2) }]}>
               Waiting for {booking.passenger}
             </Text>
@@ -287,7 +318,7 @@ export default function DriverScreen() {
             </Text>
             <Divider style={{ marginVertical: space(4) }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Label>ASK FOR PIN</Label>
+              <Label>Ask for PIN</Label>
               <Text style={[type.title, { color: p.text, letterSpacing: 8, ...numeric }]}>
                 {booking.pin}
               </Text>
@@ -305,11 +336,11 @@ export default function DriverScreen() {
         ) : null}
 
         {phase === 'inTrip' ? (
-          <Sheet style={{ paddingBottom: insets.bottom + space(4) }}>
+          <Sheet key="inTrip" style={{ paddingBottom: insets.bottom + space(4) }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <View style={{ flex: 1 }}>
-                <Label>DROPPING OFF</Label>
-                <Text style={[type.head, { color: p.text, marginTop: 4 }]} numberOfLines={1}>
+                <Label>Dropping off</Label>
+                <Text style={[type.head, { color: p.text, marginTop: space(1) }]} numberOfLines={1}>
                   {booking.dropoff.name}
                 </Text>
               </View>
@@ -334,8 +365,8 @@ export default function DriverScreen() {
         ) : null}
 
         {phase === 'complete' ? (
-          <Sheet style={{ paddingBottom: insets.bottom + space(4) }}>
-            <Label tone={p.lime}>TRIP COMPLETE</Label>
+          <Sheet key="complete" style={{ paddingBottom: insets.bottom + space(4) }}>
+            <Label tone={p.lime}>Trip complete</Label>
             <Text style={[type.hero, { color: p.text, marginTop: space(2), ...numeric }]}>
               {formatPeso(booking.tripFare)}
             </Text>
@@ -346,9 +377,9 @@ export default function DriverScreen() {
             <Divider style={{ marginVertical: space(4) }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={[type.label, { color: p.dim }]}>Rate your passenger</Text>
-              <View style={{ flexDirection: 'row', gap: 6 }}>
+              <View style={{ flexDirection: 'row', gap: space(2) }}>
                 {[0, 1, 2, 3, 4].map((i) => (
-                  <MaterialIcons key={i} name="star" size={20} color={p.lime} />
+                  <Feather key={i} name="star" size={18} color={p.lime} />
                 ))}
               </View>
             </View>
@@ -365,9 +396,9 @@ export default function DriverScreen() {
         ) : null}
 
         {phase === 'expired' ? (
-          <Sheet style={{ paddingBottom: insets.bottom + space(4) }}>
-            <Label>BOOKING</Label>
-            <Text style={[type.title, { color: p.faint, marginTop: space(2) }]}>EXPIRED</Text>
+          <Sheet key="expired" style={{ paddingBottom: insets.bottom + space(4) }}>
+            <Label>Booking</Label>
+            <Text style={[type.title, { color: p.faint, marginTop: space(2) }]}>Expired</Text>
             <Text style={[type.body, { color: p.dim, marginTop: space(3) }]}>
               Another driver took this booking.
             </Text>
@@ -384,9 +415,9 @@ export default function DriverScreen() {
         ) : null}
 
         {phase === 'offline' ? (
-          <Sheet style={{ paddingBottom: insets.bottom + space(4) }}>
-            <Label>STATUS</Label>
-            <Text style={[type.title, { color: p.faint, marginTop: space(2) }]}>OFFLINE</Text>
+          <Sheet key="offline" style={{ paddingBottom: insets.bottom + space(4) }}>
+            <Label>Status</Label>
+            <Text style={[type.title, { color: p.faint, marginTop: space(2) }]}>Offline</Text>
             <Text style={[type.body, { color: p.dim, marginTop: space(3) }]}>
               You are not receiving bookings.
             </Text>
@@ -421,7 +452,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 function Row({ label, value }: { label: string; value: string }) {
   const p = usePalette();
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space(2) }}>
       <Text style={[type.body, { color: p.dim }]}>{label}</Text>
       <Text style={[type.body, { color: p.text, ...numeric }]}>{value}</Text>
     </View>

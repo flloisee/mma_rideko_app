@@ -1,25 +1,43 @@
-// One-off: bake the shooting-area OSM extract into assets/region/osm.json.
+// One-off: bake the Greater Manila / Mega Manila OSM extract into assets/region/osm.json.
 // Run with: node scripts/fetch-osm.mjs
-// Public Overpass is rate-limited, so we split the box into quadrants,
-// retry with backoff and rotate mirrors.
+//
+// Tiered detail:
+//   - CORE_BOX (Metro Manila / NCR): full street-level detail (including
+//     residential roads, parks, water, places and POIs).
+//   - BOX (Greater Manila Area: NCR + bordering Bulacan, Rizal, Cavite, Laguna):
+//     arterial/connector roads (motorway..unclassified), major water/green areas,
+//     places, and key landmarks/transit POIs.
+//
+// Public Overpass is rate-limited, so we tile each pass, cache completed tiles
+// in assets/region/tiles/ (resume-safe), retry with backoff and rotate mirrors.
 import { writeFile, mkdir, readFile } from 'node:fs/promises';
 
 const OUT = 'assets/region/osm.json';
-// Novaliches (N) -> Commonwealth -> Katipunan (S), plus slack for routing.
-const BOX = [14.58, 120.98, 14.78, 121.11]; // S,W,N,E
+const CACHE_DIR = 'assets/region/tiles';
+
+// Greater Manila Area (~82 x 54 km): Malolos/SJDM (N) -> Calamba/Silang (S),
+// Cavite coast/Malolos (W) -> Antipolo/Binangonan/Rodriguez (E).
+const BOX = [14.18, 120.78, 14.92, 121.28]; // S,W,N,E
+
+// Metro Manila (NCR) core: full street-level detail including residential roads.
+const CORE_BOX = [14.38, 120.93, 14.78, 121.13]; // S,W,N,E
+
 const MIRRORS = [
+  'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
-  'https://overpass-api.de/api/interpreter',
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
 ];
 
-const ROADS =
+const CORE_ROADS =
   '^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$';
 
-const query = (b) => `[out:json][timeout:180];
+const OUTER_ROADS =
+  '^(motorway|trunk|primary|secondary|tertiary|unclassified|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$';
+
+const coreQuery = (b) => `[out:json][timeout:180];
 (
-  way["highway"~"${ROADS}"](${b});
+  way["highway"~"${CORE_ROADS}"](${b});
   way["natural"="water"](${b});
   way["waterway"~"^(river|canal|stream)$"](${b});
   way["leisure"~"^(park|garden|pitch|playground|sports_centre)$"](${b});
@@ -31,58 +49,97 @@ const query = (b) => `[out:json][timeout:180];
 );
 out tags geom;`;
 
+const outerQuery = (b) => `[out:json][timeout:180];
+(
+  way["highway"~"${OUTER_ROADS}"](${b});
+  way["natural"="water"](${b});
+  way["waterway"~"^(river|canal)$"](${b});
+  way["leisure"~"^(park|sports_centre)$"](${b});
+  way["landuse"~"^(forest|recreation_ground|cemetery|university)$"](${b});
+  node["place"](${b});
+  node["amenity"~"^(hospital|university|marketplace|bus_station|fuel)$"](${b});
+  node["shop"="mall"](${b});
+);
+out tags geom;`;
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function fetchQuad(box, label) {
+function makeTiles(box, rows, cols, prefix, queryFn) {
+  const [S, W, N, E] = box;
+  const dLat = (N - S) / rows;
+  const dLon = (E - W) / cols;
+  const tiles = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const q = [S + r * dLat, W + c * dLon, S + (r + 1) * dLat, W + (c + 1) * dLon];
+      const boxStr = q.map((n) => n.toFixed(4)).join(',');
+      tiles.push({
+        label: `${prefix}_r${r}c${c}`,
+        boxStr,
+        query: queryFn(boxStr),
+      });
+    }
+  }
+  return tiles;
+}
+
+async function fetchTile(tile) {
+  const cachePath = `${CACHE_DIR}/${tile.label}_${tile.boxStr.replace(/,/g, '_')}.json`;
+  try {
+    const cached = JSON.parse(await readFile(cachePath, 'utf8'));
+    if (Array.isArray(cached)) {
+      process.stdout.write(`  ${tile.label} cached ${cached.length} elements\n`);
+      return cached;
+    }
+  } catch {
+    // not cached yet
+  }
+
   let attempt = 0;
   for (;;) {
     const mirror = MIRRORS[attempt % MIRRORS.length];
-    const wait = Math.min(60000, 3000 * 2 ** attempt);
+    const wait = Math.min(60000, 3000 * 2 ** Math.min(attempt, 5));
     try {
-      process.stdout.write(`  ${label} try ${attempt + 1} ${new URL(mirror).host}\n`);
+      process.stdout.write(`  ${tile.label} try ${attempt + 1} ${new URL(mirror).host}\n`);
       const res = await fetch(mirror, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
           'User-Agent': 'RideKoProp/1.0 (film prop build; one-off extract)',
         },
-        body: new URLSearchParams({ data: query(box) }),
+        body: new URLSearchParams({ data: tile.query }),
         signal: AbortSignal.timeout(200000),
       });
       const text = await res.text();
-      if (!res.ok || text.trimStart().startsWith('#')) {
+      if (!res.ok || text.trimStart().startsWith('#') || text.trimStart().startsWith('<')) {
         throw new Error(`${res.status} ${text.slice(0, 120).replace(/\s+/g, ' ')}`);
       }
       const json = JSON.parse(text);
       if (!Array.isArray(json.elements)) throw new Error('no elements');
-      process.stdout.write(`  ${label} ok ${json.elements.length} elements\n`);
+      process.stdout.write(`  ${tile.label} ok ${json.elements.length} elements\n`);
+      await mkdir(CACHE_DIR, { recursive: true });
+      await writeFile(cachePath, JSON.stringify(json.elements));
       return json.elements;
     } catch (e) {
       attempt++;
-      if (attempt >= 12) throw new Error(`${label} gave up: ${e.message}`);
-      process.stdout.write(`  ${label} ${e.message} — retry in ${wait}ms\n`);
+      if (attempt >= 16) throw new Error(`${tile.label} gave up: ${e.message}`);
+      process.stdout.write(`  ${tile.label} ${e.message} — retry in ${wait}ms\n`);
       await sleep(wait);
     }
   }
 }
 
-// Four overlapping quads: Overpass costs less per request and a failure
-// only costs a quarter of the work.
-const [S, W, N, E] = BOX;
-const latM = (S + N) / 2;
-const lonM = (W + E) / 2;
-const quads = [
-  [S, W, latM, lonM],
-  [S, lonM, latM, E],
-  [latM, W, N, lonM],
-  [latM, lonM, N, E],
+// 4x2 = 8 tiles for Metro Manila core (each ~0.10 x 0.10 deg, ~11x11 km)
+// 3x2 = 6 tiles for Greater Manila outer arterials + places
+const tiles = [
+  ...makeTiles(CORE_BOX, 4, 2, 'core', coreQuery),
+  ...makeTiles(BOX, 3, 2, 'outer', outerQuery),
 ];
 
 const seen = new Set();
 const elements = [];
-for (const [i, q] of quads.entries()) {
-  const box = q.map((n) => n.toFixed(4)).join(',');
-  const part = await fetchQuad(box, `q${i + 1}`);
+for (const tile of tiles) {
+  const part = await fetchTile(tile);
   for (const el of part) {
     const key = `${el.type}/${el.id}`;
     if (!seen.has(key)) {
@@ -90,7 +147,7 @@ for (const [i, q] of quads.entries()) {
       elements.push(el);
     }
   }
-  await sleep(2000);
+  await sleep(1500);
 }
 
 await mkdir('assets/region', { recursive: true });
@@ -99,6 +156,7 @@ const payload = {
   source: '© OpenStreetMap contributors',
   licence: 'ODbL-1.0',
   box: BOX,
+  coreBox: CORE_BOX,
   fetched: new Date().toISOString(),
   elements,
 };

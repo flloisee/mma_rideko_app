@@ -155,10 +155,11 @@ committed.
      "file:///tmp/rideko-map-night.html"
    ```
 
-Bounding box: `14.58, 120.98 → 14.78, 121.11` (Novaliches to Katipunan, ~22 ×
-14 km). To move the shoot, change the box in `scripts/fetch-osm.mjs`,
-`src/map/html.ts`, `src/lib/useDevicePlace.ts`, and the default places in
-`src/store/useApp.ts`.
+Bounding box: `14.18, 120.78 → 14.92, 121.28` (Greater Manila Area, ~82 × 54 km,
+with full street-level detail across Metro Manila `14.38, 120.93 → 14.78, 121.13`
+and arterial/connector roads across bordering Cavite, Laguna, Rizal and Bulacan).
+To move the shoot, change the box in `scripts/fetch-osm.mjs`, `src/map/html.ts`,
+`src/lib/useDevicePlace.ts`, and the default places in `src/store/useApp.ts`.
 
 ## Notes and limits
 

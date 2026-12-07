@@ -3,17 +3,17 @@ import { useEffect, useState } from 'react';
 
 import type { Place } from './types';
 
-/** The baked map box; a fix outside it would route in a straight line. */
-const BOX = { minLat: 14.58, minLon: 120.98, maxLat: 14.78, maxLon: 121.11 };
+/** The baked Greater Manila map box; a fix outside it would route in a straight line. */
+const BOX = { minLat: 14.18, minLon: 120.78, maxLat: 14.92, maxLon: 121.28 };
 
 const inBox = (lat: number, lon: number) =>
   lat >= BOX.minLat && lat <= BOX.maxLat && lon >= BOX.minLon && lon <= BOX.maxLon;
 
 /**
- * Real device position, when it is inside the mapped area. Anything outside
- * falls back to the scripted location, so shooting in a studio nowhere near
- * Quezon City still produces a sane route. `live` off returns the fallback
- * immediately, which is how Crew spoofs a location.
+ * Real device position, when it is inside the mapped Greater Manila area.
+ * Anything outside falls back to the scripted location, so shooting in a
+ * studio outside Mega Manila still produces a sane route. `live` off returns
+ * the fallback immediately, which is how Crew spoofs a location.
  */
 export function useDevicePlace(fallback: Place, live = true): Place {
   const [place, setPlace] = useState<Place | null>(null);

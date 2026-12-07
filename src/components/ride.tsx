@@ -1,4 +1,4 @@
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import Feather from '@expo/vector-icons/Feather';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +20,7 @@ export function Wordmark({ size = 20 }: { size?: number }) {
       delayLongPress={800}
       hitSlop={12}
     >
-      <Text style={{ color: p.text, fontSize: size, fontWeight: '700', letterSpacing: -0.5 }}>
+      <Text style={{ color: p.text, fontSize: size, fontWeight: '600', letterSpacing: -0.4 }}>
         RideKo<Text style={{ color: p.lime }}>.</Text>
       </Text>
     </Pressable>
@@ -36,11 +36,13 @@ export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
         height: size,
         borderRadius: size / 2,
         backgroundColor: p.raised,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: p.line,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <Text style={{ color: p.text, fontWeight: '600', fontSize: size * 0.38 }}>
+      <Text style={{ color: p.text, fontWeight: '600', fontSize: Math.round(size * 0.38) }}>
         {name.trim().charAt(0).toUpperCase()}
       </Text>
     </View>
@@ -58,7 +60,7 @@ export function Attribution() {
         type.micro,
         {
           position: 'absolute',
-          bottom: insets.bottom + 4,
+          bottom: insets.bottom + space(1),
           alignSelf: 'center',
           color: p.faint,
           fontSize: 10,
@@ -71,10 +73,10 @@ export function Attribution() {
   );
 }
 
-const ICON: Record<RouteStep['direction'], React.ComponentProps<typeof MaterialIcons>['name']> = {
-  left: 'turn-left',
-  right: 'turn-right',
-  straight: 'straight',
+const ICON: Record<RouteStep['direction'], React.ComponentProps<typeof Feather>['name']> = {
+  left: 'corner-up-left',
+  right: 'corner-up-right',
+  straight: 'arrow-up',
   arrive: 'flag',
 };
 
@@ -96,38 +98,40 @@ export function TurnBanner({
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: p.surface,
-        borderRadius: radius.md,
+        backgroundColor: p.glassStrong,
+        borderRadius: radius.lg,
         borderWidth: StyleSheet.hairlineWidth,
-        borderColor: p.line,
+        borderColor: p.glassEdge,
         paddingVertical: space(3),
-        paddingHorizontal: space(4),
+        paddingHorizontal: space(3),
       }}
     >
       <View
         style={{
-          width: 38,
-          height: 38,
-          borderRadius: 10,
+          width: space(9),
+          height: space(9),
+          borderRadius: radius.sm,
           backgroundColor: arrive ? p.limeSoft : p.raised,
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        <MaterialIcons name={ICON[step.direction]} size={22} color={arrive ? p.lime : p.text} />
+        <Feather name={ICON[step.direction]} size={18} color={arrive ? p.lime : p.text} />
       </View>
       <View style={{ marginLeft: space(3), flex: 1 }}>
-        <Label>{arrive ? 'DESTINATION' : `IN ${formatKm(distance)}`}</Label>
+        <Label>{arrive ? 'Destination' : `In ${formatKm(distance)}`}</Label>
         <Text
           numberOfLines={1}
-          style={[type.head, { color: p.text, fontSize: 17, marginTop: 2 }]}
+          style={[type.head, { color: p.text, fontSize: 17, lineHeight: 22, marginTop: 2 }]}
         >
           {step.instruction}
         </Text>
       </View>
-      <Text style={[type.label, { color, ...numeric }]}>
-        {arrive ? '' : formatKm(distance)}
-      </Text>
+      {arrive ? null : (
+        <Text style={[type.label, { color, marginLeft: space(2), ...numeric }]}>
+          {formatKm(distance)}
+        </Text>
+      )}
     </View>
   );
 }
@@ -136,8 +140,8 @@ export function Rating({ value }: { value: number }) {
   const p = usePalette();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <MaterialIcons name="star" size={13} color={p.lime} />
-      <Text style={[type.label, { color: p.dim, marginLeft: 3, ...numeric }]}>
+      <Feather name="star" size={14} color={p.lime} />
+      <Text style={[type.label, { color: p.dim, marginLeft: space(1), ...numeric }]}>
         {value.toFixed(1)}
       </Text>
     </View>
@@ -158,24 +162,26 @@ export function PinRow({
   const p = usePalette();
   return (
     <View style={{ flexDirection: 'row' }}>
-      <View style={{ width: 18, alignItems: 'center' }}>
+      <View style={{ width: space(4), alignItems: 'center' }}>
         <View
           style={{
-            width: 9,
-            height: 9,
-            borderRadius: kind === 'pickup' ? 5 : 2,
+            width: 8,
+            height: 8,
+            borderRadius: kind === 'pickup' ? 4 : 2,
             backgroundColor: kind === 'pickup' ? p.text : p.lime,
-            marginTop: 4,
+            marginTop: 6,
           }}
         />
-        {!last ? <View style={{ flex: 1, width: 1.5, backgroundColor: p.line, marginTop: 4 }} /> : null}
+        {!last ? (
+          <View style={{ flex: 1, width: 1.5, backgroundColor: p.line, marginTop: space(1) }} />
+        ) : null}
       </View>
       <View style={{ flex: 1, marginLeft: space(3), paddingBottom: last ? 0 : space(4) }}>
         <Text numberOfLines={1} style={[type.body, { color: p.text, fontWeight: '600' }]}>
           {title}
         </Text>
         {subtitle ? (
-          <Text numberOfLines={1} style={[type.label, { color: p.dim, marginTop: 1 }]}>
+          <Text numberOfLines={1} style={[type.label, { color: p.dim, marginTop: 2 }]}>
             {subtitle}
           </Text>
         ) : null}

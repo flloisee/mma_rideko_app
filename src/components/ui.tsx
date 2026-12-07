@@ -1,17 +1,25 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
   View,
+  type PressableProps,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { usePalette, font, motion, radius, space, type } from '../theme';
+import { usePalette, font, motion, radius, space, spring, type } from '../theme';
 
 export function Screen({
   children,
@@ -34,14 +42,14 @@ export function Screen({
 export function useChrome() {
   const insets = useSafeAreaInsets();
   return {
-    top: insets.top + 12,
-    bottom: insets.bottom + 14,
-    left: 20,
-    right: 20,
+    top: insets.top + space(3),
+    bottom: insets.bottom + space(4),
+    left: space(5),
+    right: space(5),
   };
 }
 
-/** The one small-caps label: every section, field and meta label uses it. */
+/** Sentence-case section, field, and meta label. */
 export function Label({
   children,
   tone,
@@ -53,9 +61,59 @@ export function Label({
 }) {
   const p = usePalette();
   return (
-    <Text style={[type.micro, { color: tone ?? p.dim, fontFamily: font.medium }, style]}>
-      {String(children).toUpperCase()}
+    <Text style={[type.label, { color: tone ?? p.dim, fontFamily: font.medium }, style]}>
+      {children}
     </Text>
+  );
+}
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+/** Shared pointer-down spring feedback for every tappable surface. */
+export function PressableScale({
+  children,
+  style,
+  scaleTo = 0.97,
+  disabled,
+  onPressIn,
+  onPressOut,
+  ...rest
+}: PressableProps & {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  scaleTo?: number;
+}) {
+  const reduced = useReducedMotion();
+  const scale = useSharedValue(1);
+  const opacity = useSharedValue(1);
+
+  const anim = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+    opacity: opacity.value,
+  }));
+
+  return (
+    <AnimatedPressable
+      disabled={disabled}
+      onPressIn={(e) => {
+        if (!reduced) {
+          scale.set(withTiming(scaleTo, { duration: 80 }));
+        }
+        opacity.set(withTiming(0.84, { duration: 80 }));
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        if (!reduced) {
+          scale.set(withSpring(1, spring.snappy));
+        }
+        opacity.set(withTiming(1, { duration: motion.fast }));
+        onPressOut?.(e);
+      }}
+      style={[anim, disabled ? { opacity: 0.4 } : null, style]}
+      {...rest}
+    >
+      {children}
+    </AnimatedPressable>
   );
 }
 
@@ -78,23 +136,27 @@ export function Button({
 }) {
   const p = usePalette();
   const bg =
-    variant === 'primary' ? p.lime : variant === 'danger' ? p.red : variant === 'quiet' ? p.raised : 'transparent';
-  const fg =
-    variant === 'primary' ? p.limeInk : variant === 'danger' ? '#fff' : p.text;
+    variant === 'primary'
+      ? p.lime
+      : variant === 'danger'
+        ? p.red
+        : variant === 'quiet'
+          ? p.raised
+          : 'transparent';
+  const fg = variant === 'primary' ? p.limeInk : variant === 'danger' ? '#fff' : p.text;
+
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled || !!loading }}
       onPress={onPress}
       disabled={disabled || loading}
-      style={({ pressed }) => [
+      style={[
         styles.button,
         variant === 'primary' ? null : styles.buttonSecondary,
         {
           backgroundColor: bg,
           borderColor: variant === 'ghost' ? p.line : 'transparent',
-          opacity: disabled ? 0.4 : pressed ? 0.82 : 1,
-          transform: [{ scale: pressed ? 0.985 : 1 }],
         },
         style,
       ]}
@@ -106,16 +168,21 @@ export function Button({
           {icon}
           <Text
             style={[
-              type.head,
-              { color: fg, fontFamily: font.medium, textAlign: 'center' },
-              icon ? { marginLeft: 8 } : null,
+              type.body,
+              {
+                color: fg,
+                fontFamily: font.medium,
+                fontWeight: '600',
+                textAlign: 'center',
+              },
+              icon ? { marginLeft: space(2) } : null,
             ]}
           >
             {title}
           </Text>
         </>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -129,30 +196,58 @@ export function Sheet({
   floating?: boolean;
 }) {
   const p = usePalette();
+  const reduced = useReducedMotion();
+  const translateY = useSharedValue(reduced ? 0 : 16);
+  const opacity = useSharedValue(0);
+
+  useEffect(() => {
+    opacity.value = withTiming(1, { duration: motion.base });
+    if (!reduced) {
+      translateY.value = withSpring(0, spring.sheet);
+    }
+  }, [opacity, reduced, translateY]);
+
+  const anim = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ translateY: translateY.value }],
+  }));
+
   return (
-    <View
+    <Animated.View
       style={[
+        anim,
         {
-          backgroundColor: p.surface,
+          backgroundColor: p.glassStrong,
           borderTopLeftRadius: radius.xl,
           borderTopRightRadius: radius.xl,
           borderTopWidth: StyleSheet.hairlineWidth,
-          borderColor: p.line,
-          paddingTop: space(5),
+          borderColor: p.glassEdge,
+          paddingTop: space(3),
           paddingHorizontal: space(5),
         },
         floating && {
           marginHorizontal: space(3),
           marginBottom: space(3),
-          borderRadius: radius.lg,
+          borderRadius: radius.xl,
           borderWidth: StyleSheet.hairlineWidth,
-          paddingTop: space(4),
+          borderColor: p.glassEdge,
+          paddingTop: space(3),
         },
         style,
       ]}
     >
+      <View
+        style={{
+          width: space(9),
+          height: space(1),
+          borderRadius: radius.pill,
+          backgroundColor: p.line,
+          alignSelf: 'center',
+          marginBottom: space(4),
+        }}
+      />
       {children}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -161,34 +256,53 @@ export function Divider({ style }: { style?: StyleProp<ViewStyle> }) {
   return <View style={[{ height: StyleSheet.hairlineWidth, backgroundColor: p.line }, style]} />;
 }
 
-export function Pill({ children, tone }: { children: ReactNode; tone?: 'lime' | 'red' | 'plain' }) {
+export function Pill({
+  children,
+  tone,
+  dot,
+}: {
+  children: ReactNode;
+  tone?: 'lime' | 'red' | 'plain';
+  dot?: boolean;
+}) {
   const p = usePalette();
   const plain = !tone || tone === 'plain';
-  const bg = tone === 'lime' ? p.limeSoft : tone === 'red' ? p.redSoft : p.raised;
+  const bg = tone === 'lime' ? p.limeSoft : tone === 'red' ? p.redSoft : p.glass;
   const fg = tone === 'lime' ? p.lime : tone === 'red' ? p.red : p.dim;
   return (
     <View
       style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space(2),
         backgroundColor: bg,
-        // `raised` sits almost on `ink` in the day palette; the hairline keeps
-        // the pill readable there without touching the surfaces.
         borderWidth: StyleSheet.hairlineWidth,
-        borderColor: plain ? p.line : 'transparent',
-        paddingHorizontal: 10,
-        paddingVertical: 5,
+        borderColor: plain ? p.glassEdge : 'transparent',
+        paddingHorizontal: space(3),
+        paddingVertical: space(1),
         borderRadius: radius.pill,
       }}
     >
-      <Text style={[type.micro, { color: fg, fontFamily: font.medium }]}>{children}</Text>
+      {dot ? (
+        <View
+          style={{
+            width: 6,
+            height: 6,
+            borderRadius: 3,
+            backgroundColor: fg,
+          }}
+        />
+      ) : null}
+      <Text style={[type.label, { color: fg, fontFamily: font.medium }]}>{children}</Text>
     </View>
   );
 }
 
-export { motion, radius, space, font, type };
+export { motion, radius, space, spring, font, type };
 export const styles = StyleSheet.create({
   fill: { flex: 1 },
   button: {
-    height: 56,
+    height: space(13),
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
@@ -196,6 +310,6 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingHorizontal: space(5),
   },
-  buttonSecondary: { height: 48 },
+  buttonSecondary: { height: space(12) },
   row: { flexDirection: 'row', alignItems: 'center' },
 });

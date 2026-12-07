@@ -1,10 +1,10 @@
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import Feather from '@expo/vector-icons/Feather';
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Wordmark } from '../components/ride';
-import { Screen } from '../components/ui';
+import { PressableScale, Screen } from '../components/ui';
 import { tapFeedback } from '../lib/feedback';
 import type { Role } from '../lib/types';
 import { useApp } from '../store/useApp';
@@ -47,15 +47,15 @@ export default function Index() {
 
         <View style={{ gap: space(3), marginTop: space(8) }}>
           <RoleCard
-            icon="two-wheeler"
+            icon="navigation"
             title="Driver"
-            note="Go online, accept bookings, navigate."
+            note="Go online, accept bookings, navigate"
             onPress={() => choose('driver')}
           />
           <RoleCard
-            icon="person-pin"
+            icon="user"
             title="Passenger"
-            note="Book a ride and follow it to the drop-off."
+            note="Book a ride and follow it to drop-off"
             onPress={() => choose('rider')}
           />
         </View>
@@ -63,7 +63,7 @@ export default function Index() {
         <View style={{ flex: 1 }} />
 
         <Text style={[type.label, { color: p.faint, textAlign: 'center' }]}>
-          Hold the wordmark for Crew settings.
+          Hold the wordmark for Crew settings
         </Text>
       </View>
     </Screen>
@@ -76,19 +76,20 @@ function RoleCard({
   note,
   onPress,
 }: {
-  icon: React.ComponentProps<typeof MaterialIcons>['name'];
+  icon: React.ComponentProps<typeof Feather>['name'];
   title: string;
   note: string;
   onPress: () => void;
 }) {
   const p = usePalette();
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityHint={note}
       onPress={onPress}
-      style={({ pressed }) => ({
+      scaleTo={0.98}
+      style={{
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: p.surface,
@@ -96,27 +97,25 @@ function RoleCard({
         borderWidth: StyleSheet.hairlineWidth,
         borderColor: p.line,
         padding: space(4),
-        opacity: pressed ? 0.8 : 1,
-        transform: [{ scale: pressed ? 0.99 : 1 }],
-      })}
+      }}
     >
       <View
         style={{
-          width: 52,
-          height: 52,
-          borderRadius: 16,
+          width: space(11),
+          height: space(11),
+          borderRadius: radius.sm,
           backgroundColor: p.limeSoft,
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        <MaterialIcons name={icon} size={26} color={p.lime} />
+        <Feather name={icon} size={20} color={p.lime} />
       </View>
       <View style={{ flex: 1, marginLeft: space(4) }}>
-        <Text style={[type.head, { color: p.text, fontSize: 18 }]}>{title}</Text>
+        <Text style={[type.head, { color: p.text, fontSize: 18, lineHeight: 24 }]}>{title}</Text>
         <Text style={[type.label, { color: p.dim, marginTop: 2 }]}>{note}</Text>
       </View>
-      <MaterialIcons name="chevron-right" size={24} color={p.faint} />
-    </Pressable>
+      <Feather name="chevron-right" size={18} color={p.faint} />
+    </PressableScale>
   );
 }

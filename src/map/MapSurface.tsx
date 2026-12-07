@@ -1,10 +1,11 @@
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import Feather from '@expo/vector-icons/Feather';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '../components/ui';
 import { regionLabelsText, regionMapText } from '../data/region';
-import { usePalette } from '../theme';
+import { radius, space, usePalette } from '../theme';
 import { MapBridge, type MapBridgeHandle } from './MapBridge';
 import type { MapCommand } from './html';
 
@@ -16,6 +17,7 @@ export interface MapCamera {
   zoom: number;
   bearing?: number;
   pitch?: number;
+  anchorY?: number;
   snap?: boolean;
 }
 
@@ -31,6 +33,7 @@ interface Props {
   route?: number[] | null;
   routeProgress?: number;
   pins?: MapPin[];
+  userLocation?: { lat: number; lon: number } | null;
   car?: { lat: number; lon: number; bearing: number } | null;
   gray?: boolean;
   onReady?: () => void;
@@ -46,6 +49,7 @@ export function MapSurface({
   route,
   routeProgress,
   pins,
+  userLocation,
   car,
   gray,
   onReady,
@@ -103,11 +107,12 @@ export function MapSurface({
       zoom: camera.zoom,
       bearing: camera.bearing,
       pitch: camera.pitch,
+      anchorY: camera.anchorY,
       snap: camera.snap,
     });
     // snap is a one-shot flag; including it would re-send on every render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [camera.lat, camera.lon, camera.zoom, camera.bearing, camera.pitch, freeCam, send]);
+  }, [camera.lat, camera.lon, camera.zoom, camera.bearing, camera.pitch, camera.anchorY, freeCam, send]);
 
   useEffect(() => {
     send({ t: 'route', line: route ?? null });
@@ -121,6 +126,16 @@ export function MapSurface({
   useEffect(() => {
     send({ t: 'pins', pins: pins ?? [] });
   }, [pins, send]);
+
+  useEffect(() => {
+    send(
+      userLocation
+        ? { t: 'user', lat: userLocation.lat, lon: userLocation.lon }
+        : { t: 'user', lat: null },
+    );
+    // userLocation is positional data; compare by value so a new object does not re-send
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userLocation?.lat, userLocation?.lon, send]);
 
   useEffect(() => {
     send(car ? { t: 'car', ...car } : { t: 'car', lat: null });
@@ -158,6 +173,7 @@ export function MapSurface({
       zoom: c.zoom,
       bearing: c.bearing,
       pitch: c.pitch,
+      anchorY: c.anchorY,
       snap: true,
     });
   };
@@ -172,26 +188,26 @@ export function MapSurface({
     >
       <MapBridge ref={ref} onMessage={onMessage} onLoadEnd={() => setReady(true)} />
       {showRecenter && freeCam ? (
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel="Recenter map"
           onPress={recenter}
           style={{
             position: 'absolute',
-            top: insets.top + 112,
-            right: 16,
-            width: 44,
-            height: 44,
-            borderRadius: 22,
+            top: insets.top + space(24),
+            right: space(4),
+            width: space(11),
+            height: space(11),
+            borderRadius: radius.pill,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: p.surface,
+            backgroundColor: p.glassStrong,
             borderWidth: StyleSheet.hairlineWidth,
-            borderColor: p.line,
+            borderColor: p.glassEdge,
           }}
         >
-          <MaterialIcons name="my-location" size={22} color={p.text} />
-        </Pressable>
+          <Feather name="crosshair" size={18} color={p.text} />
+        </PressableScale>
       ) : null}
     </View>
   );

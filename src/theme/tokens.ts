@@ -12,6 +12,9 @@ export interface Palette {
   ink: string;
   surface: string;
   raised: string;
+  glass: string;
+  glassStrong: string;
+  glassEdge: string;
   line: string;
   text: string;
   dim: string;
@@ -35,6 +38,9 @@ export const night: Palette = {
   ink: '#06080A',
   surface: '#0E1316',
   raised: '#161C20',
+  glass: 'rgba(14,19,22,0.88)',
+  glassStrong: 'rgba(14,19,22,0.94)',
+  glassEdge: 'rgba(238,242,241,0.10)',
   line: '#232B30',
   text: '#EEF2F1',
   dim: '#8A979D',
@@ -60,6 +66,9 @@ export const day: Palette = {
   ink: '#F4F1EA',
   surface: '#FFFFFF',
   raised: '#F0EDE6',
+  glass: 'rgba(255,255,255,0.88)',
+  glassStrong: 'rgba(255,255,255,0.94)',
+  glassEdge: 'rgba(255,255,255,0.75)',
   line: '#DCD7CC',
   text: '#14181A',
   dim: '#4E595C',
@@ -82,10 +91,10 @@ export const day: Palette = {
 export const space = (n: number) => n * 4;
 
 export const radius = {
-  sm: 10,
-  md: 16,
-  lg: 22,
-  xl: 30,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 24,
   pill: 999,
 } as const;
 
@@ -97,20 +106,25 @@ export const font = {
 } as const;
 
 export const type = {
-  hero: { fontSize: 44, lineHeight: 46, letterSpacing: -1.4, fontWeight: '700' },
-  display: { fontSize: 34, lineHeight: 38, letterSpacing: -0.8, fontWeight: '700' },
-  title: { fontSize: 28, lineHeight: 32, letterSpacing: -0.6, fontWeight: '700' },
-  head: { fontSize: 20, lineHeight: 25, letterSpacing: -0.3, fontWeight: '600' },
-  body: { fontSize: 16, lineHeight: 22, letterSpacing: -0.1, fontWeight: '400' },
-  label: { fontSize: 13, lineHeight: 16, letterSpacing: 0.2, fontWeight: '500' },
-  micro: { fontSize: 11, lineHeight: 14, letterSpacing: 0.6, fontWeight: '600' },
+  hero: { fontSize: 44, lineHeight: 46, letterSpacing: -1.0, fontWeight: '600' },
+  display: { fontSize: 32, lineHeight: 36, letterSpacing: -0.6, fontWeight: '600' },
+  title: { fontSize: 26, lineHeight: 32, letterSpacing: -0.4, fontWeight: '600' },
+  head: { fontSize: 20, lineHeight: 26, letterSpacing: 0, fontWeight: '600' },
+  body: { fontSize: 16, lineHeight: 22, letterSpacing: 0, fontWeight: '400' },
+  label: { fontSize: 13, lineHeight: 18, letterSpacing: 0.15, fontWeight: '500' },
+  micro: { fontSize: 11, lineHeight: 16, letterSpacing: 0.2, fontWeight: '500' },
 } as const;
 
 /** Fares and ETAs never reflow while the camera rolls. */
 export const numeric = { fontVariant: ['tabular-nums' as const] };
 
-/** Motion: short, eased out, never bounces. Camera-facing UI should feel
- *  settled within ~200ms so a take is never waiting on an animation. */
+/** Critically damped spring for UI transitions; never bounces on menus/sheets. */
+export const spring = {
+  snappy: { damping: 28, stiffness: 360, mass: 0.85 },
+  sheet: { damping: 30, stiffness: 280, mass: 1 },
+  tactile: { damping: 22, stiffness: 320, mass: 0.85 },
+} as const;
+
 export const motion = {
   fast: 140,
   base: 200,

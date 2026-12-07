@@ -72,7 +72,8 @@ profiles in `eas.json`). No local Xcode/Android Studio needed.
 - `scripts/preview-map.mjs` slices the HTML out of `src/map/html.ts` between the
   opening `String.raw` backtick and the final backtick-semicolon. Keep that
   delimiter shape or the preview harness breaks.
-- Region bounds `14.58,120.98 → 14.78,121.11` are duplicated in
+- Region bounds `14.18,120.78 → 14.92,121.28` (Greater Manila Area, with Metro
+  Manila full-detail core `14.38,120.93 → 14.78,121.13`) are duplicated in
   `src/map/html.ts`, `src/lib/useDevicePlace.ts` and `scripts/fetch-osm.mjs`;
   default pickup/dropoff/driver places live in `src/store/useApp.ts`. Moving the
   shoot means updating all of them.
