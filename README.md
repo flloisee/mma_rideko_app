@@ -86,6 +86,8 @@ confirmed while the relay was down is not replayed when it returns: hit
 | `/rider` | Home → search → ride options → matching → driver on the way → in trip → receipt → rating |
 | `/crew` | Not for camera. Everything the crew needs before a take |
 
+See [docs/codebase-map.md](docs/codebase-map.md) for the full codebase inventory and user flow diagrams.
+
 ## Crew panel
 
 Five groups, top to bottom:

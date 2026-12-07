@@ -50,3 +50,6 @@ assets/region/
 
 # env files
 .env*.local
+
+# screenshots
+docs/screenshots/
