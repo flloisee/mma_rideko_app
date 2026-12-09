@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Attribution, Avatar, PinRow, Rating, TurnBanner, Wordmark } from '../components/ride';
+import { Attribution, Avatar, PinRow, Rating, StarRating, TurnBanner, Wordmark } from '../components/ride';
 import { Button, Divider, Label, Pill, PressableScale, Screen, Sheet } from '../components/ui';
 import { MapPicker } from '../components/MapPicker';
 import { searchPlaces } from '../data/region';
@@ -471,26 +471,8 @@ export default function RiderScreen() {
             <Text style={[t.head, { color: p.text, marginTop: space(5) }]}>
               How was your ride?
             </Text>
-            <View style={{ flexDirection: 'row', gap: space(2), marginTop: space(2) }}>
-              {[0, 1, 2, 3, 4].map((i) => (
-                <PressableScale
-                  key={i}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${i + 1} stars`}
-                  scaleTo={0.9}
-                  onPress={() => {
-                    tapFeedback();
-                    setRating(i + 1);
-                  }}
-                  style={{ width: space(11), height: space(11), alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <Feather
-                    name="star"
-                    size={26}
-                    color={i < rating ? p.lime : p.faint}
-                  />
-                </PressableScale>
-              ))}
+            <View style={{ marginTop: space(2) }}>
+              <StarRating value={rating} onChange={setRating} size={30} />
             </View>
             <Button
               title="Submit"

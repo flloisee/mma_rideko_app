@@ -1,12 +1,14 @@
 import Feather from '@expo/vector-icons/Feather';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { tapFeedback } from '../lib/feedback';
 import type { RouteStep } from '../lib/types';
 import { numeric, radius, space, type, usePalette } from '../theme';
 import { formatKm } from '../nav/geo';
-import { Label } from './ui';
+import { Label, PressableScale } from './ui';
 
 export function Wordmark({ size = 20 }: { size?: number }) {
   const p = usePalette();
@@ -144,6 +146,50 @@ export function Rating({ value }: { value: number }) {
       <Text style={[type.label, { color: p.dim, marginLeft: space(1), ...numeric }]}>
         {value.toFixed(1)}
       </Text>
+    </View>
+  );
+}
+
+export function StarRating({
+  value,
+  onChange,
+  size = 28,
+  hitSize = space(11),
+  gap = space(2),
+}: {
+  value: number;
+  onChange: (rating: number) => void;
+  size?: number;
+  hitSize?: number;
+  gap?: number;
+}) {
+  const p = usePalette();
+  return (
+    <View style={{ flexDirection: 'row', gap }}>
+      {[1, 2, 3, 4, 5].map((n) => {
+        const filled = n <= value;
+        return (
+          <PressableScale
+            key={n}
+            accessibilityRole="button"
+            accessibilityLabel={`${n} ${n === 1 ? 'star' : 'stars'}`}
+            accessibilityState={{ selected: filled }}
+            scaleTo={0.9}
+            hitSlop={6}
+            onPress={() => {
+              tapFeedback();
+              onChange(n);
+            }}
+            style={{ width: hitSize, height: hitSize, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <MaterialIcons
+              name={filled ? 'star' : 'star-border'}
+              size={size}
+              color={filled ? p.lime : p.faint}
+            />
+          </PressableScale>
+        );
+      })}
     </View>
   );
 }

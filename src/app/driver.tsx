@@ -1,9 +1,8 @@
-import Feather from '@expo/vector-icons/Feather';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Attribution, Avatar, PinRow, Rating, TurnBanner, Wordmark } from '../components/ride';
+import { Attribution, Avatar, PinRow, Rating, StarRating, TurnBanner, Wordmark } from '../components/ride';
 import { Button, Divider, Label, Pill, Screen, Sheet } from '../components/ui';
 import { playCue, speak, successFeedback, tapFeedback } from '../lib/feedback';
 import { useDevicePlace } from '../lib/useDevicePlace';
@@ -24,6 +23,7 @@ export default function DriverScreen() {
   const insets = useSafeAreaInsets();
   const { height: screenH } = useWindowDimensions();
   const [sheetH, setSheetH] = useState(0);
+  const [rating, setRating] = useState(5);
 
   const phase = useApp((s) => s.driverPhase);
   const setPhase = useApp((s) => s.setDriverPhase);
@@ -377,17 +377,14 @@ export default function DriverScreen() {
             <Divider style={{ marginVertical: space(4) }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={[type.label, { color: p.dim }]}>Rate your passenger</Text>
-              <View style={{ flexDirection: 'row', gap: space(2) }}>
-                {[0, 1, 2, 3, 4].map((i) => (
-                  <Feather key={i} name="star" size={18} color={p.lime} />
-                ))}
-              </View>
+              <StarRating value={rating} onChange={setRating} size={22} hitSize={space(8)} gap={space(1)} />
             </View>
             <Button
               title="Done"
               style={{ marginTop: space(5) }}
               onPress={() => {
                 tapFeedback();
+                setRating(5);
                 lan.end();
                 setPhase('waiting');
               }}
