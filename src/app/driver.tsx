@@ -14,8 +14,8 @@ import { useNavSim, useRoute } from '../sim/useNavSim';
 import { useApp } from '../store/useApp';
 import { numeric, space, type, usePalette } from '../theme';
 
-/** A take can run several minutes; the crew can jump to expired anyway. */
-const REQUEST_MS = 240_000;
+/** The card holds briefly, or forever while frozen or on a LAN take. */
+const REQUEST_MS = 10_000;
 
 export default function DriverScreen() {
   const p = usePalette();
@@ -31,7 +31,6 @@ export default function DriverScreen() {
   const driver = useApp((s) => s.driver);
   const driverStart = useApp((s) => s.driverStart);
   const gps = useApp((s) => s.gps);
-  const lanStatus = useApp((s) => s.lanStatus);
   const frozen = useApp((s) => s.frozen);
   const speed = useApp((s) => s.speed);
 
@@ -48,13 +47,13 @@ export default function DriverScreen() {
     speed,
   });
 
-  // The request card expires on its own only when the operator has not frozen
-  // the take and no LAN session is deciding the request's fate.
+  // The card times out unless the operator has frozen the take. A LAN server
+  // can still expire it early when another driver accepts.
   useEffect(() => {
-    if (phase !== 'request' || frozen || lanStatus === 'online') return;
+    if (phase !== 'request' || frozen) return;
     const id = setTimeout(() => setPhase('expired'), REQUEST_MS);
     return () => clearTimeout(id);
-  }, [phase, frozen, lanStatus, setPhase]);
+  }, [phase, frozen, setPhase]);
 
   useEffect(() => {
     if (phase === 'request') playCue('request');
@@ -79,7 +78,8 @@ export default function DriverScreen() {
   }, [activeRoute, navPos]);
 
   const pins = useMemo<MapPin[]>(() => {
-    if (phase === 'request') return [{ lat: booking.pickup.lat, lon: booking.pickup.lon, kind: 'pickup' }];
+    if (phase === 'request' || phase === 'expired')
+      return [{ lat: booking.pickup.lat, lon: booking.pickup.lon, kind: 'pickup' }];
     if (phase === 'toPickup' || phase === 'atPickup')
       return [{ lat: booking.pickup.lat, lon: booking.pickup.lon, kind: 'pickup' }];
     if (phase === 'inTrip' || phase === 'complete')
@@ -104,7 +104,7 @@ export default function DriverScreen() {
         pitch: 44,
       };
     }
-    if (phase === 'request' || phase === 'toPickup') {
+    if (phase === 'request' || phase === 'expired' || phase === 'toPickup') {
       const mid = {
         lat: (start.lat + booking.pickup.lat) / 2,
         lon: (start.lon + booking.pickup.lon) / 2,
@@ -149,8 +149,7 @@ export default function DriverScreen() {
   }, [navigating, spoken]);
 
   const route = useMemo(() => {
-    if (phase === 'request') return routeLine(toPickup.route);
-    if (phase === 'toPickup') return routeLine(toPickup.route);
+    if (phase === 'request' || phase === 'expired' || phase === 'toPickup') return routeLine(toPickup.route);
     if (phase === 'inTrip' || phase === 'complete') return routeLine(trip.route);
     return null;
   }, [phase, toPickup.route, trip.route]);
@@ -219,59 +218,78 @@ export default function DriverScreen() {
           </Sheet>
         ) : null}
 
-        {phase === 'request' ? (
+        {phase === 'request' || phase === 'expired' ? (
           <Sheet key="request" floating style={{ paddingBottom: space(4) }}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-              <View style={{ flex: 1 }}>
-                <Label tone={p.lime}>New request</Label>
-                <Text style={[type.body, { color: p.dim, marginTop: space(1) }]}>
-                  {toPickup.route ? `${formatKm(toPickup.route.km * 1000)} away` : 'Finding route'}
+            <View style={{ opacity: phase === 'expired' ? 0.45 : 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+                <View style={{ flex: 1 }}>
+                  <Label tone={phase === 'expired' ? undefined : p.lime}>
+                    {phase === 'expired' ? 'Expired' : 'New request'}
+                  </Label>
+                  <Text style={[type.body, { color: p.dim, marginTop: space(1) }]}>
+                    {phase === 'expired'
+                      ? 'This booking has expired.'
+                      : toPickup.route
+                        ? `${formatKm(toPickup.route.km * 1000)} away`
+                        : 'Finding route'}
+                  </Text>
+                </View>
+                <Text
+                  style={[
+                    type.hero,
+                    { color: p.text, fontSize: 38, lineHeight: 40, ...numeric },
+                  ]}
+                >
+                  {formatPeso(fare)}
                 </Text>
               </View>
-              <Text
-                style={[
-                  type.hero,
-                  { color: p.text, fontSize: 38, lineHeight: 40, ...numeric },
-                ]}
-              >
-                {formatPeso(fare)}
-              </Text>
+
+              <Divider style={{ marginVertical: space(4) }} />
+              <PinRow kind="pickup" title={booking.pickup.name} subtitle={booking.pickup.area} />
+              <PinRow kind="dropoff" title={booking.dropoff.name} subtitle={booking.dropoff.area} last />
+              <Divider style={{ marginVertical: space(4) }} />
+
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: space(4) }}>
+                <Avatar name={booking.passenger} size={32} />
+                <Text style={[type.body, { color: p.text, marginLeft: space(3), flex: 1 }]}>
+                  {booking.passenger}
+                </Text>
+                <Rating value={4.8} />
+              </View>
             </View>
 
-            <Divider style={{ marginVertical: space(4) }} />
-            <PinRow kind="pickup" title={booking.pickup.name} subtitle={booking.pickup.area} />
-            <PinRow kind="dropoff" title={booking.dropoff.name} subtitle={booking.dropoff.area} last />
-            <Divider style={{ marginVertical: space(4) }} />
-
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: space(4) }}>
-              <Avatar name={booking.passenger} size={32} />
-              <Text style={[type.body, { color: p.text, marginLeft: space(3), flex: 1 }]}>
-                {booking.passenger}
-              </Text>
-              <Rating value={4.8} />
-            </View>
-
-            <View style={{ flexDirection: 'row', gap: space(3) }}>
+            {phase === 'expired' ? (
               <Button
-                title="Decline"
-                variant="ghost"
-                style={{ flex: 1 }}
+                title="Go back online"
                 onPress={() => {
                   tapFeedback();
-                  lan.decline();
+                  lan.hello();
                   setPhase('waiting');
                 }}
               />
-              <Button
-                title="Accept"
-                style={{ flex: 1.6 }}
-                onPress={() => {
-                  successFeedback();
-                  lan.accept(driver, start);
-                  setPhase('toPickup');
-                }}
-              />
-            </View>
+            ) : (
+              <View style={{ flexDirection: 'row', gap: space(3) }}>
+                <Button
+                  title="Decline"
+                  variant="ghost"
+                  style={{ flex: 1 }}
+                  onPress={() => {
+                    tapFeedback();
+                    lan.decline();
+                    setPhase('waiting');
+                  }}
+                />
+                <Button
+                  title="Accept"
+                  style={{ flex: 1.6 }}
+                  onPress={() => {
+                    successFeedback();
+                    lan.accept(driver, start);
+                    setPhase('toPickup');
+                  }}
+                />
+              </View>
+            )}
           </Sheet>
         ) : null}
 
@@ -386,25 +404,6 @@ export default function DriverScreen() {
                 tapFeedback();
                 setRating(5);
                 lan.end();
-                setPhase('waiting');
-              }}
-            />
-          </Sheet>
-        ) : null}
-
-        {phase === 'expired' ? (
-          <Sheet key="expired" style={{ paddingBottom: insets.bottom + space(4) }}>
-            <Label>Booking</Label>
-            <Text style={[type.title, { color: p.faint, marginTop: space(2) }]}>Expired</Text>
-            <Text style={[type.body, { color: p.dim, marginTop: space(3) }]}>
-              Another driver took this booking.
-            </Text>
-            <Button
-              title="Go back online"
-              style={{ marginTop: space(5) }}
-              onPress={() => {
-                tapFeedback();
-                lan.hello();
                 setPhase('waiting');
               }}
             />

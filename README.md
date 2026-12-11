@@ -37,7 +37,7 @@ Run a take in this order. Reset between takes with **Reset this take**.
 | Accepted, driving to pickup | **ACCEPT**, then **I'm here** when the shot ends |
 | Passenger aboard | State **At pickup**, then **Start trip** |
 | Trip complete, fare on screen | State **Complete** |
-| Booking taken by another driver | State **Expired** (whole screen desaturates) |
+| Request times out (10 s) or another driver takes it | Card grays out in **Expired**, whole screen desaturates |
 | Off shift | State **Offline** |
 | Rating 4.9 → 4.7 → 4.4 | Crew → Driver → tap the rating |
 | Phone stays lit | Keep-awake is always on |
